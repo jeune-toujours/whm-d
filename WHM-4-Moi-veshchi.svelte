@@ -849,7 +849,7 @@
     width: 5.4rem;
     aspect-ratio: 1;
   }
-  .item-placeholder :global(.product-image) { height: 100%; object-fit: cover; }
+  .item-placeholder :global(.product-image) { position: absolute; inset: 0; height: 100%; object-fit: cover; }
 
   .unit-copy {
     min-width: 0;

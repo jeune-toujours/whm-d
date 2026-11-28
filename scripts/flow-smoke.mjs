@@ -49,6 +49,33 @@ try {
     await page.close();
   }
   {
+    const { page, errors } = await pageFor('home');
+    const url = '/api/media/file/portrait.svg';
+    await page.route(`**${url}*`, route => route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="300"><rect width="180" height="300" fill="gold"/></svg>'
+    }));
+    await page.evaluate(url => localStorage.setItem('whm-d-client-preview-v1', JSON.stringify({
+      version: 1,
+      units: [{
+        id: 'PORTRAIT', type: 'item', title: 'Предмет с фото', status: 'stored', monthlyPrice: 690,
+        media: [{ mimeType: 'image/svg+xml', width: 180, height: 300, url }]
+      }],
+      profile: { firstName: 'Тест' }
+    })), url);
+    await page.reload();
+    const tile = page.locator('.item-placeholder img');
+    await tile.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => document.querySelector('.item-placeholder img')?.naturalWidth === 180);
+    assert.ok(await tile.evaluate(img => Math.abs(img.clientWidth - img.clientHeight) <= 1), 'Portrait photo is contained within its square thumbnail');
+    await page.goto(`${base}/#/item/PORTRAIT`);
+    const photo = page.locator('.visual-card img');
+    await page.waitForFunction(() => document.querySelector('.visual-card img')?.naturalHeight === 300);
+    assert.ok(await photo.evaluate(img => Math.abs(img.clientHeight / img.clientWidth - 300 / 180) < 0.01), 'Photo detail uses its intrinsic ratio');
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  {
     const { page, errors } = await pageFor('profile');
     await page.getByText('Стоимость хранения в месяц', { exact: true }).waitFor();
     assert.equal(await page.getByText(/Текущий тариф|Изменить тариф/).count(), 0);

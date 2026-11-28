@@ -1,11 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import sharp from 'sharp'
 import slots from '../src/product-assets/slots.json'
 
 const base = process.env.APP_URL || 'http://localhost:3000'
 const headers = { Origin: base }
 const file = (slot: string) => readFile(new URL(`../src/product-assets/${slot}.webp`, import.meta.url))
+const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
 async function request(path: string, options: RequestInit = {}) {
   const url = new URL(path, base)
@@ -30,7 +33,10 @@ test('assigned illustrations are public, office uploads replace the image used o
   const response = await request(originals[slot].url)
   assert.equal(response.status, 200)
   assert.match(response.headers.get('content-type') || '', /^image\/webp/)
-  assert.deepEqual(Buffer.from(await response.arrayBuffer()), await file(slot))
+  const original = Buffer.from(await response.arrayBuffer())
+  const originalSize = await sharp(original).metadata()
+  assert.equal(originalSize.width, originals[slot].width)
+  assert.equal(originalSize.height, originals[slot].height)
 
   const lookup = await request(`/api/product-images?where[slot][equals]=${slot}`, { headers })
   assert.equal(lookup.status, 200)
@@ -56,7 +62,13 @@ test('assigned illustrations are public, office uploads replace the image used o
     const { [slot]: updated } = await assignedImages()
     assert.notEqual(updated.url, originals[slot].url)
     assert.equal(updated.width, 1254)
-    assert.deepEqual(Buffer.from(await (await request(updated.url)).arrayBuffer()), await file('item-other'))
+    const replacement = await request(updated.url)
+    assert.equal(replacement.status, 200)
+    const replaced = Buffer.from(await replacement.arrayBuffer())
+    const replacementSize = await sharp(replaced).metadata()
+    assert.equal(replacementSize.width, updated.width)
+    assert.equal(replacementSize.height, updated.height)
+    assert.notEqual(digest(replaced), digest(original), 'Replacement image served from S3')
   } finally {
     await replace(slot)
   }

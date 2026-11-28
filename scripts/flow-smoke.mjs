@@ -19,6 +19,9 @@ try {
     const { page, errors } = await pageFor('signin');
     await page.evaluate(value => localStorage.setItem('whm-theme', value), theme);
     await page.reload();
+    const logo = page.locator('.welcome header').getByRole('img', { name: 'HIVEBOX.PRO' });
+    const logoSource = await logo.getAttribute('src');
+    assert.equal(logoSource.includes('light-background'), theme === 'halloween', 'Welcome logo matches the saved theme');
     await page.getByRole('button', { name: 'Войти', exact: true }).click();
     const phone = page.getByLabel('Номер телефона', { exact: true });
     await phone.focus();
@@ -39,6 +42,7 @@ try {
   {
     const { page, errors } = await pageFor('home');
     await page.getByRole('region', { name: 'Хранение сейчас' }).getByText(/^Следующее списание \d/).waitFor();
+    assert.equal(await page.locator('.item-placeholder .product-image').first().evaluate(img => getComputedStyle(img).objectFit), 'cover');
     await page.getByRole('button', { name: /Сдача.*Курьер в пути.*Детали/ }).click();
     await page.waitForURL('**/#/order');
     assert.deepEqual(errors, []);

@@ -31,5 +31,7 @@
 />
 
 <style>
-  img { display: block; width: 100%; height: auto; object-fit: contain; }
+  @layer base {
+    img { display: block; width: 100%; height: auto; object-fit: contain; }
+  }
 </style>

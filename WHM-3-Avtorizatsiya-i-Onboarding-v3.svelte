@@ -88,7 +88,6 @@
   } = $props();
 
   let theme = $state('bumblebee');
-  let initialized = $state(false);
   let screen = $state('splash');
   let mode = $state('register');
 
@@ -121,9 +120,7 @@
   let biometricError = $state('');
 
   $effect.pre(() => {
-    if (initialized) return;
     theme = initialTheme;
-    initialized = true;
   });
 
   $effect(() => {

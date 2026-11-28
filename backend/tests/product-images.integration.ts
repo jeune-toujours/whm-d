@@ -7,38 +7,47 @@ const base = process.env.APP_URL || 'http://localhost:3000'
 const headers = { Origin: base }
 const file = (slot: string) => readFile(new URL(`../src/product-assets/${slot}.webp`, import.meta.url))
 
+async function request(path: string, options: RequestInit = {}) {
+  const url = new URL(path, base)
+  try {
+    return await fetch(url, { ...options, signal: AbortSignal.timeout(12_000) })
+  } catch (cause) {
+    throw new Error(`Illustrations test request failed: ${options.method || 'GET'} ${url.pathname}`, { cause })
+  }
+}
+
 async function assignedImages() {
-  const response = await fetch(`${base}/api/v1/product-images`, { headers })
+  const response = await request('/api/v1/product-images', { headers })
   assert.equal(response.status, 200)
   const { images } = await response.json()
   return images
 }
 
-test('assigned illustrations are public, office uploads replace the image used on the screen', async () => {
+test('assigned illustrations are public, office uploads replace the image used on the screen', { timeout: 90_000 }, async () => {
   const originals = await assignedImages()
   assert.deepEqual(Object.keys(originals).sort(), slots.map(({ slot }) => slot).sort())
   const slot = 'onboarding-pickup'
-  const response = await fetch(new URL(originals[slot].url, base))
+  const response = await request(originals[slot].url)
   assert.equal(response.status, 200)
   assert.match(response.headers.get('content-type') || '', /^image\/webp/)
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), await file(slot))
 
-  const lookup = await fetch(`${base}/api/product-images?where[slot][equals]=${slot}`, { headers })
+  const lookup = await request(`/api/product-images?where[slot][equals]=${slot}`, { headers })
   assert.equal(lookup.status, 200)
   const { docs: [record] } = await lookup.json()
   assert.ok(record.id)
-  const endpoint = `${base}/api/product-images/${record.id}`
-  const blocked = await fetch(endpoint, { method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json' }, body: '{}' })
+  const endpoint = `/api/product-images/${record.id}`
+  const blocked = await request(endpoint, { method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json' }, body: '{}' })
   assert.equal(blocked.status, 403)
 
-  const login = await fetch(`${base}/api/users/login`, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: process.env.BOOTSTRAP_ADMIN_EMAIL, password: process.env.BOOTSTRAP_ADMIN_PASSWORD }) })
+  const login = await request('/api/users/login', { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: process.env.BOOTSTRAP_ADMIN_EMAIL, password: process.env.BOOTSTRAP_ADMIN_PASSWORD }) })
   assert.equal(login.status, 200)
   const cookie = login.headers.getSetCookie().find(value => value.startsWith('payload-token='))!.split(';')[0]
   async function replace(source: string) {
     const body = new FormData()
     body.set('_payload', '{}')
     body.set('file', new Blob([await file(source)], { type: 'image/webp' }), `${source}.webp`)
-    const result = await fetch(endpoint, { method: 'PATCH', headers: { ...headers, Cookie: cookie }, body })
+    const result = await request(endpoint, { method: 'PATCH', headers: { ...headers, Cookie: cookie }, body })
     assert.equal(result.status, 200)
   }
 
@@ -47,7 +56,7 @@ test('assigned illustrations are public, office uploads replace the image used o
     const { [slot]: updated } = await assignedImages()
     assert.notEqual(updated.url, originals[slot].url)
     assert.equal(updated.width, 1254)
-    assert.deepEqual(Buffer.from(await (await fetch(new URL(updated.url, base))).arrayBuffer()), await file('item-other'))
+    assert.deepEqual(Buffer.from(await (await request(updated.url)).arrayBuffer()), await file('item-other'))
   } finally {
     await replace(slot)
   }

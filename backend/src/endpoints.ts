@@ -6,8 +6,10 @@ import { paymentEndpoints } from './payments'
 import { inventoryEndpoints } from './inventory'
 import { problemEndpoints } from './problems'
 import { addressSuggestionsEndpoint } from './address-suggestions'
+import { productImagesEndpoint } from './product-images'
 
 export const endpoints = [
+  productImagesEndpoint,
   addressSuggestionsEndpoint,
   ...problemEndpoints,
   ...inventoryEndpoints,

@@ -1,9 +1,11 @@
 <script>
   import AddressInput from './src/components/AddressInput.svelte';
+  import ProductImage from './src/components/ProductImage.svelte';
+  import { itemImageSlot } from './src/product-images.js';
   import DialogFrame from '$lib/components/ui/dialog.svelte';
   import Brand from '$lib/components/Brand.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
-  import { Archive, ArrowRight, Check, ChevronLeft, ChevronRight, CircleHelp, Copy, MapPin, Minus, Moon, Plus, Sun, Truck, Package, User, Warehouse, X } from '@lucide/svelte';
+  import { Archive, ArrowRight, Check, ChevronLeft, ChevronRight, CircleHelp, Copy, MapPin, Minus, Moon, Plus, Sun, User, Warehouse, X } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import { nationalPhone, formatNationalPhone, courierAddress } from './src/courier-fields.js';
 
@@ -13,7 +15,6 @@
    * Автономный UI-сценарий:
    * WHM-4 (главный экран) → WHM-7 (6 шагов) → экран успеха.
    *
-   * Иллюстрации используют локальные SVG-ассеты демо-контура.
    * Цены в demo mode служат для проверки динамического расчёта.
    */
   let {
@@ -45,8 +46,7 @@
       dimensions: '40 × 30 × 30 см',
       example: 'Обувь, книги, аксессуары',
       weightLimit: 'до 10 кг',
-      price: 490,
-      media: 'Коробка S'
+      price: 490
     },
     {
       id: 'box-m',
@@ -55,8 +55,7 @@
       dimensions: '60 × 40 × 40 см',
       example: 'Посуда, техника, игрушки',
       weightLimit: 'до 15 кг',
-      price: 790,
-      media: 'Коробка M'
+      price: 790
     },
     {
       id: 'box-l',
@@ -65,8 +64,7 @@
       dimensions: '80 × 60 × 40 см',
       example: 'Одежда, текстиль, декор',
       weightLimit: 'до 20 кг',
-      price: 1190,
-      media: 'Коробка L'
+      price: 1190
     },
     {
       id: 'box-xl',
@@ -75,8 +73,7 @@
       dimensions: '100 × 80 × 50 см',
       example: 'Крупный текстиль и техника',
       weightLimit: 'до 25 кг',
-      price: 1690,
-      media: 'Коробка XL'
+      price: 1690
     }
   ];
 
@@ -172,8 +169,8 @@
   };
 
   const catalogueRank = (tariff, reference) => { const index = reference.findIndex(item=>tariff.code.endsWith(item.id)); return index < 0 ? reference.length : index; };
-  let boxItems = $derived(live ? catalog.filter(t => t.itemType === 'box').sort((a,b)=>catalogueRank(a,demoBoxItems)-catalogueRank(b,demoBoxItems)).map(t => ({ ...demoBoxItems.find(b => t.code.endsWith(b.id)), id: t.id, title: t.title, price: t.price, media: t.title })) : demoBoxItems);
-  let separateItems = $derived(live ? catalog.filter(t => t.itemType === 'item').sort((a,b)=>catalogueRank(a,demoSeparateItems)-catalogueRank(b,demoSeparateItems)).map(t => ({ id: t.id, title: t.title, price: t.price })) : demoSeparateItems);
+  let boxItems = $derived(live ? catalog.filter(t => t.itemType === 'box').sort((a,b)=>catalogueRank(a,demoBoxItems)-catalogueRank(b,demoBoxItems)).map(t => ({ ...demoBoxItems.find(b => t.code.endsWith(b.id)), id: t.id, code: t.code, title: t.title, price: t.price })) : demoBoxItems);
+  let separateItems = $derived(live ? catalog.filter(t => t.itemType === 'item').sort((a,b)=>catalogueRank(a,demoSeparateItems)-catalogueRank(b,demoSeparateItems)).map(t => ({ id: t.id, code: t.code, title: t.title, price: t.price })) : demoSeparateItems);
   let optionItems = $derived(live ? config.options : demoOptionItems);
   let dates = $derived(live ? config.dates : demoDates);
   let addressCatalog = $derived(live ? config.addresses : demoAddressCatalog);
@@ -853,8 +850,8 @@
 
       <main class="home-content">
         <section class="home-hero">
-          <div class="hero-media media-placeholder" aria-label="Плейсхолдер изображения курьерской доставки">
-            <span class="placeholder-caption">Место для изображения</span>
+          <div class="hero-media">
+            <ProductImage slot="courier-full-service" eager />
             <div class="hero-copy">
               <h1 id="home-title">Ваши вещи всегда под рукой</h1>
               <p>
@@ -917,8 +914,8 @@
   {:else if view === 'success'}
     <main class="success-screen" aria-labelledby="success-title">
       <div data-slot="card" class="success-card">
+        <div class="success-art"><ProductImage slot="request-confirmed" eager /></div>
         <div class="success-copy">
-          <span class="success-check" aria-hidden="true"><Check aria-hidden="true" /></span>
           <h1 id="success-title">Заявка принята</h1>
           <p>Номер заявки: <strong>#{orderNumber}</strong></p>
         </div>
@@ -1014,9 +1011,8 @@
 
               <div class="service-stack">
                 <article data-slot="card" class="service-card">
-                  <div class="service-media media-placeholder">
-                    <Truck size={30} strokeWidth={1.35} aria-hidden="true" />
-                    <span class="media-label">Курьер с коробками</span>
+                  <div class="service-media">
+                    <ProductImage slot="courier-full-service" eager />
                   </div>
                   <div class="service-card-copy">
                     <div class="title-row">
@@ -1044,9 +1040,8 @@
                 </article>
 
                 <article data-slot="card" class="service-card">
-                  <div class="service-media media-placeholder">
-                    <Package size={30} strokeWidth={1.35} aria-hidden="true" />
-                    <span class="media-label">Подготовленные коробки</span>
+                  <div class="service-media">
+                    <ProductImage slot="intake-self-pack" eager />
                   </div>
                   <div class="service-card-copy">
                     <div class="title-row">
@@ -1090,8 +1085,8 @@
                 <div class="box-grid">
                   {#each boxItems as item}
                     <article class="item-card" class:selected={(quantities[item.id] || 0) > 0}>
-                      <div class="item-media media-placeholder">
-                        <span class="media-label">{item.media}</span>
+                      <div class="item-media">
+                        <ProductImage slot={itemImageSlot(item, isDark)} />
                       </div>
                       <div class="item-info">
                         <div>
@@ -1130,7 +1125,7 @@
                 <div class="separate-list">
                   {#each separateItems as item}
                     <article class="separate-card" class:selected={(quantities[item.id] || 0) > 0}>
-                      <div class="compact-media media-placeholder" aria-hidden="true"></div>
+                      <div class="compact-media"><ProductImage slot={itemImageSlot(item, isDark)} /></div>
                       <div class="separate-copy">
                         <h2>{item.title}</h2>
                         <p>{formatPrice(item.price)} / мес.</p>
@@ -1157,8 +1152,8 @@
                   {/each}
                   {#each oversizeItems as item, index}
                     <article data-slot="card" class="separate-card oversize-entity">
-                      <div class="compact-media media-placeholder oversize-photo" aria-hidden="true">
-                        <span class="media-label">Фото</span>
+                      <div class="compact-media oversize-photo">
+                        <ProductImage slot={itemImageSlot({ title: item.description, code: 'other' }, isDark)} />
                       </div>
                       <div class="separate-copy">
                         <h2>Негабаритный предмет {index + 1}</h2>
@@ -1180,7 +1175,7 @@
                     data-slot="card" class="separate-card oversize-trigger"
                     onclick={openOversizeForm}
                   >
-                    <div class="compact-media media-placeholder" aria-hidden="true"></div>
+                    <div class="compact-media"><ProductImage slot="item-other" /></div>
                     <div class="separate-copy">
                       <h2>Другое — негабарит</h2>
                       <p>Рассчитаем стоимость вручную</p>
@@ -1351,8 +1346,8 @@
                   data-slot="card" class="service-card"
                   onclick={() => chooseDelivery('courier')}
                 >
-                  <div class="service-media media-placeholder">
-                    <span class="media-label">Курьер забирает коробки</span>
+                  <div class="service-media">
+                    <ProductImage slot="intake-courier-pickup" eager />
                   </div>
                   <div class="service-card-copy">
                     <h2>Курьер заберёт</h2>
@@ -1366,8 +1361,8 @@
                   data-slot="card" class="service-card"
                   onclick={() => chooseDelivery('self')}
                 >
-                  <div class="service-media media-placeholder">
-                    <span class="media-label">Самостоятельная доставка</span>
+                  <div class="service-media">
+                    <ProductImage slot="warehouse-self-service" eager />
                   </div>
                   <div class="service-card-copy">
                     <h2>Я привезу сам</h2>
@@ -1917,8 +1912,8 @@
         <div class="guide-grid">
           {#each boxItems as item}
             <article>
-              <div class="guide-media media-placeholder">
-                <span class="media-label">{item.media}</span>
+              <div class="guide-media">
+                <ProductImage slot={itemImageSlot(item, isDark)} />
               </div>
               <h2>{item.title} · {item.dimensions}</h2>
               <p>{item.example}</p>
@@ -2233,14 +2228,7 @@
     min-height: 22rem;
   }
 
-  .hero-media {
-    display: flex;
-    min-height: 22rem;
-    padding: 1.25rem;
-    flex-direction: column;
-    justify-content: space-between;
-    border-radius: var(--radius-box);
-  }
+  .hero-media { display: grid; align-items: center; border-radius: var(--radius-box); overflow: hidden; }
 
   .hero-copy {
     display: flex;
@@ -2613,11 +2601,13 @@
 
   .service-media {
     display: grid;
-    min-height: 100%;
-    padding: 0.85rem;
-    place-items: center;
-    text-align: center;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
   }
+
+  .service-media :global(.product-image) { height: 100%; }
 
   @media (width < 60rem) {
     article.service-card {
@@ -2626,7 +2616,8 @@
     }
 
     article.service-card .service-media {
-      min-height: 7rem;
+      aspect-ratio: 16 / 9;
+      max-height: 12rem;
     }
   }
 
@@ -2730,7 +2721,7 @@
   .item-media {
     display: grid;
     min-height: 5.75rem;
-    padding: 0.5rem;
+    overflow: hidden;
     place-items: center;
     text-align: center;
     border-radius: calc(var(--radius-box) - 0.3rem);
@@ -2821,7 +2812,10 @@
     width: 3rem;
     height: 3rem;
     border-radius: calc(var(--radius-field) - 0.15rem);
+    overflow: hidden;
   }
+
+  .compact-media :global(.product-image) { height: 100%; }
 
   .separate-copy {
     display: flex;
@@ -3595,17 +3589,7 @@
     overflow-wrap: anywhere;
   }
 
-  .success-check {
-    display: grid;
-    width: 2.75rem;
-    height: 2.75rem;
-    place-items: center;
-    border-radius: .8rem;
-    background: color-mix(in oklab, var(--color-success) 16%, var(--ui-card));
-    color: var(--ui-success);
-  }
-
-  .success-check :global(svg) { width: 1.4rem; height: 1.4rem; }
+  .success-art { width: min(100%, 20rem); border-radius: var(--radius-box); overflow: hidden; }
   .success-copy h1 { font-size: clamp(1.8rem, 4vw, 2.7rem); line-height: 1.15; }
   .success-details h2 { font-size: 1.1rem; }
 
@@ -3799,9 +3783,9 @@
   .guide-media {
     display: grid;
     min-height: 7rem;
-    padding: 0.75rem;
     place-items: center;
     border-radius: var(--radius-field);
+    overflow: hidden;
     text-align: center;
   }
 
@@ -3875,8 +3859,7 @@
   }
 
   @media (min-width: 60rem) {
-    .home-hero,
-    .hero-media {
+    .home-hero {
       min-height: 28rem;
     }
 
@@ -3977,24 +3960,6 @@
     }
   }
 
-  .hero-media.media-placeholder,
-  .service-media.media-placeholder,
-  .item-media.media-placeholder,
-  .guide-media.media-placeholder,
-  .compact-media.media-placeholder {
-    background: var(--color-base-200);
-    border: 1px dashed var(--color-base-300);
-  }
-  .placeholder-caption,
-  .service-media .media-label,
-  .item-media .media-label,
-  .guide-media .media-label {
-    display: block;
-    color: var(--soft-content);
-    font-size: var(--type-caption);
-    font-weight: 600;
-  }
-  .compact-media.media-placeholder:empty::after { content: 'Фото'; color: var(--soft-content); font-size: 0.68rem; }
   .map-placeholder.media-placeholder, .warehouse-map.media-placeholder { background: var(--color-base-200); border: 1px dashed var(--color-base-300); }
 
 }

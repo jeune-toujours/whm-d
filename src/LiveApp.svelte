@@ -2,7 +2,7 @@
   import AppFooter from './components/AppFooter.svelte';
   import { applyTheme } from '$lib/theme.js';
   import PaymentDialog from './components/PaymentDialog.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, setContext } from 'svelte';
   import { ExternalLink, Moon, Sun } from '@lucide/svelte';
   import Auth from '../WHM-3-Avtorizatsiya-i-Onboarding-v3.svelte';
   import Home from '../WHM-4-Moi-veshchi.svelte';
@@ -19,11 +19,14 @@
   import Checkout from './screens/Checkout.svelte';
   import LiveHistory from './screens/LiveHistory.svelte';
   import { api, safe, download, uploadSupport } from './api.js';
+  import { productImagesContext } from './product-images.js';
   import './live.css';
 
   const currentRoute = () => { try { return decodeURIComponent(location.hash.replace(/^#\/?/, '')) || 'home'; } catch { return 'home'; } };
   let route = $state(currentRoute()), theme = $state('bumblebee'), loading = $state(true), authenticated = $state(false), error = $state('');
   let data = $state({ units:[], orders:[], activeOrders:[], profile:{}, tariffs:[], warehouses:[], tickets:[] });
+  let productImages = $state({});
+  setContext(productImagesContext, () => productImages);
   let chosen = $state([]), supportContext = $state(null), supportType = $state(null);
   let info = $state({ title:'Информация', description:'', back:'home' });
   let checkoutConfig = $state(null), paymentDialog = $state(null), archivedItem = $state(null), itemBackRoute = $state('home');
@@ -70,6 +73,7 @@
     return homeDashboard;
   }
   onMount(() => {
+    void safe(() => api('/v1/product-images')).then(result => { if (result.images) productImages = result.images; });
     try { const value = localStorage.getItem('whm-theme'); if (['bumblebee','halloween'].includes(value)) theme = value; } catch {}
     const routeChanged = () => { const next = currentRoute(); if (next === 'support/help' && root !== 'support') supportBackRoute = route; route = next; window.scrollTo({ top:0, behavior:'instant' }); };
     const themeChanged = event => { if (['bumblebee','halloween'].includes(event.detail)) { theme = event.detail; try { localStorage.setItem('whm-theme', theme); } catch {} } };
@@ -139,7 +143,7 @@
     {:else if root === 'intake' && checkoutConfig}<Intake live={true} config={checkoutConfig} suggestAddress={checkoutConfig.addressSuggestions ? suggestAddress : undefined} catalog={data.tariffs.filter(t=>t.kind==='storage')} initialTheme={theme} insuranceRate={checkoutConfig.insuranceRate} insuranceMinPremium={checkoutConfig.insuranceMinPremium} customerName={data.profile.firstName} savedAddress="" savedPhone={data.profile.phone} draftKey={`whm-intake:${data.userID}`} demoMode={false} startAtService={true} onCalculateOrder={v=>quoteWizard('intake',v)} onCreateOrder={v=>createWizard('intake',v)} onNavigateOrder={v=>openOrder(v.orderId)} onNavigateHome={()=>navigate('home')} onOversizeRequest={v=>submitTicket('incident',{ operationKey:crypto.randomUUID(),description:'Индивидуальный расчёт негабарита: '+v.description,attachments:v.file?[{file:v.file}]:[] })} onOpenTerms={()=>infoScreen('Условия хранения',legal,'intake')}/>
     {:else if root === 'return' && checkoutConfig}<ReturnItems live={true} config={checkoutConfig} suggestAddress={checkoutConfig.addressSuggestions ? suggestAddress : undefined} storageUnits={data.units.filter(u=>['stored','reserved','picked'].includes(u.status))} initialSelectedIds={chosen} initialTheme={theme} savedAddress="" savedPhone={data.profile.phone} currentMonthlyPrice={data.profile.monthlyPrice} draftKey={`whm-return:${data.userID}`} onCalculateReturn={async v=>{const r=await quoteWizard('return',v);return r.ok===false?r:{...r,deliveryPrice:r.quote.deliveryPrice};}} onCreateReturn={v=>createWizard('return',v)} onSupport={openSupport} onNavigateToOrder={v=>openOrder(v.orderId)} onNavigateHome={()=>navigate('home')} onExit={()=>navigate('home')}/>
     {:else if root === 'checkout'}<Checkout id={routeID} initialTheme={theme} onBack={() => navigate('payments')} onComplete={async (payment, leave) => { await safe(refresh); if (leave) navigate(payment.orderID ? `order/${payment.orderID}` : 'subscription'); }} />
-    {:else if root === 'item'}{#if item}<ItemDetail {item} onLoadProblems={id => api(`/v1/items/${id}/problems`)} initialTheme={theme} live={true} onBack={() => navigate(itemBackRoute)} onReturn={u => openReturn([u.id])} onSupport={openSupport} onOpenDocument={() => infoScreen('Материалы вещи', 'Фото, опись и история доступны в карточке. Юридический шаблон акта ещё не утверждён.')} />{:else}<InfoScreen initialTheme={theme} live={true} title="Вещь не найдена" description="Эта вещь недоступна вашему аккаунту." onBack={() => navigate('home')}/>{/if}
+    {:else if root === 'item'}{#if item}<ItemDetail {item} onLoadProblems={id => api(`/v1/items/${id}/problems`)} initialTheme={theme} live={true} onBack={() => navigate(itemBackRoute)} onReturn={u => openReturn([u.id])} onSupport={openSupport} onOpenDocument={() => infoScreen('Материалы вещи', 'Фото, опись и история доступны в карточке. Юридический шаблон акта ещё не утверждён.')} />{:else}<InfoScreen initialTheme={theme} live={true} image="error-401" title="Вещь не найдена" description="Эта вещь недоступна вашему аккаунту." onBack={() => navigate('home')}/>{/if}
     {:else if root === 'order'}{#if order}
       <ActiveOrder live={true} initialTheme={theme} order={displayedOrder(order)} autoRefreshMs={8000} onRefresh={loadOrder} onCancel={() => safe(async () => { const r = await api(`/v1/orders/${order.id}/cancel`, {}); await refresh(); return r; })} onBack={() => navigate('home')} onHome={() => navigate('home')} onItemOpen={u=>openItem(u,`order/${order.id}`)} onOpenHistory={() => navigate('history')} onSupport={() => openSupport({ orderId:order.id }, 'incident')} onContactCourier={() => infoScreen('Курьер', 'Курьер не назначен. Это тестовая логистическая заявка.')} />
     {:else}<InfoScreen initialTheme={theme} live={true} title="Заказ недоступен" description="Откройте историю и выберите заказ." onBack={() => navigate('history')} />{/if}
@@ -148,7 +152,7 @@
     {:else if root === 'support'}<Support initialTheme={theme} initialType={route === 'support' ? supportType : null} initialContext={route === 'support' ? supportContext : null} onBack={() => navigate(supportBackRoute)} loadQuestions={async () => (await api('/v1/faq')).questions} live={true} onLoadContextOptions={contextOptions} onSubmitIncident={payload => submitTicket('incident',payload)} onSubmitTechnical={payload => submitTicket('technical',payload)} onLoadTickets={() => data.tickets} onReplyTicket={(id,text,key) => safe(async () => { const r = await api(`/v1/support/${id}/reply`, { text }, 'POST',key); await refresh(); return r; })} liveTickets={data.tickets} onOpenRelatedItem={id=>openItem({id},'support')} onOpenRelatedOrder={ticket => openOrder(ticket.relatedOrderId)} onGoHome={() => navigate('home')} />
     {:else if root === 'profile'}<Profile initialTheme={theme} planOptions={plans} otpLength={6} simulation={true} onLoadProfile={() => ({ ...data.profile,recentPayments:data.profile.recentPayments.slice(0,3) })} onSaveProfile={saveProfile} onRequestPhoneChange={phone => { pendingPhone = phone; return safe(() => api('/v1/profile/phone/request',{phone})); }} onConfirmPhoneChange={code => safe(async () => { const r = await api('/v1/profile/phone/confirm',{phone:pendingPhone,code}); await refresh(); return r; })} onChangePaymentMethod={() => safe(async () => { const r = await api('/v1/payment-method/simulate',{}); await refresh(); return r; })} onChangePlan={changePlan} onPauseSubscription={pauseSubscription} onOpenSubscription={() => navigate('subscription')} onOpenAllPayments={() => navigate('history/payments')} onOpenReceipt={p => download(`/v1/payments/${p.id}/receipt`)} onOpenSupport={() => openSupport()} onOpenTerms={() => infoScreen('Публичная оферта',legal)} onOpenPrivacy={() => infoScreen('Политика конфиденциальности',legal)} onGoToReturn={() => openReturn()} onGoBack={() => navigate('home')} onLogout={logout} onDeleteAccount={() => safe(async () => { const r = await api('/v1/profile/deactivate',{}); await logout(); return r; })} />
     {:else if root === 'subscription'}<Subscription profile={data.profile} {plans} simulation={true} unitCount={storedCount} hasActiveOrder={data.activeOrders.length > 0} initialTheme={theme} onBack={() => navigate('profile')} onChangePlan={changePlan} onPause={pauseSubscription} onReturn={() => openReturn()} onOpenPayments={() => navigate('history/payments')} />
-    {:else}<InfoScreen initialTheme={theme} live={true} title="Экран не найден" description="Вернитесь на главную страницу." onBack={() => navigate('home')} />{/if}
+    {:else}<InfoScreen initialTheme={theme} live={true} image="error-404" title="Экран не найден" description="Вернитесь на главную страницу." onBack={() => navigate('home')} />{/if}
   {/key}
 {#if authenticated && !['signin', 'intake', 'return', 'checkout'].includes(root)}<AppFooter current={root} />{/if}
 {/if}

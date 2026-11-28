@@ -7,7 +7,8 @@ import * as migration_20261119_135242_problem_orders from './20261119_135242_pro
 import * as migration_20261119_145318_problem_confirmation from './20261119_145318_problem_confirmation';
 import * as migration_20261122_133233_seal_photo from './20261122_133233_seal_photo';
 import * as migration_20261128_012210_faq_and_intake_archive from './20261128_012210_faq_and_intake_archive';
-import * as archiveCancelledIntakeItems from './20261128_012211_archive_cancelled_intake_items';
+import * as migration_20261128_012211_archive_cancelled_intake_items from './20261128_012211_archive_cancelled_intake_items';
+import * as migration_20261128_223925_product_images from './20261128_223925_product_images';
 
 export const migrations = [
   {
@@ -56,7 +57,13 @@ export const migrations = [
     name: '20261128_012210_faq_and_intake_archive',
   },
   {
-    ...archiveCancelledIntakeItems,
+    up: migration_20261128_012211_archive_cancelled_intake_items.up,
+    down: migration_20261128_012211_archive_cancelled_intake_items.down,
     name: '20261128_012211_archive_cancelled_intake_items',
+  },
+  {
+    up: migration_20261128_223925_product_images.up,
+    down: migration_20261128_223925_product_images.down,
+    name: '20261128_223925_product_images'
   },
 ];

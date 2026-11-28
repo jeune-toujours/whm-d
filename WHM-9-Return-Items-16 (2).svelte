@@ -1,5 +1,7 @@
 <script>
   import AddressInput from './src/components/AddressInput.svelte';
+  import ProductImage from './src/components/ProductImage.svelte';
+  import { itemImageSlot, itemPhoto } from './src/product-images.js';
   import DialogFrame from '$lib/components/ui/dialog.svelte';
   import Brand from '$lib/components/Brand.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
@@ -531,9 +533,7 @@
       {#if screen === 'success'}
         <section class="success-layout screen-enter">
           <div data-slot="card" class="success-card">
-            <div class="success-icon" aria-hidden="true">
-              <Check aria-hidden="true" />
-            </div>
+            <div class="success-art"><ProductImage slot="request-confirmed" eager /></div>
             <div class="success-copy">
               <h1>Заявка на возврат создана</h1>
               <p>Мы подтвердим заявку и начнём сборку вещей на складе.</p>
@@ -662,9 +662,8 @@
                       <span class="custom-check" aria-hidden="true">
                         <Check aria-hidden="true" />
                       </span>
-                      <span class="media-placeholder item-placeholder" role="img" aria-label="Плейсхолдер фотографии">
-                        <span class="placeholder-glyph" aria-hidden="true"></span>
-                        <span class="placeholder-label">Фото</span>
+                      <span class="media-placeholder item-placeholder">
+                        <ProductImage slot={itemImageSlot(unit, isDark)} photo={itemPhoto(unit)} />
                       </span>
                       <span class="unit-copy">
                         <span class="unit-title-row">
@@ -716,8 +715,8 @@
               <div class="method-list" class:has-error={missingMethod}>
                 <article class="method-card" class:selected={method === 'courier'}>
                   <button class="method-select" type="button" onclick={() => chooseMethod('courier')}>
-                    <span class="method-icon">
-                      <Truck aria-hidden="true" />
+                    <span class="method-media">
+                      <ProductImage slot="courier-full-service" eager />
                     </span>
                     <span>
                       <strong>Доставка курьером</strong>
@@ -733,8 +732,8 @@
 
                 <article class="method-card" class:selected={method === 'pickup'}>
                   <button class="method-select" type="button" onclick={() => chooseMethod('pickup')}>
-                    <span class="method-icon">
-                      <Warehouse aria-hidden="true" />
+                    <span class="method-media">
+                      <ProductImage slot="warehouse-self-service" eager />
                     </span>
                     <span>
                       <strong>Заберу со склада</strong>
@@ -1068,9 +1067,8 @@
         tabindex="-1"
       >
         <button data-slot="button" class="modal-close {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Закрыть" onclick={() => (itemPreview = null)}><X aria-hidden="true" /></button>
-        <div class="media-placeholder modal-placeholder" role="img" aria-label="Плейсхолдер фотографии">
-          <span class="placeholder-glyph" aria-hidden="true"></span>
-          <span class="placeholder-label">Фото</span>
+        <div class="media-placeholder modal-placeholder">
+          <ProductImage slot={itemImageSlot(itemPreview, isDark)} photo={itemPhoto(itemPreview)} eager />
         </div>
         <h2 id="item-modal-title">{itemPreview.title}</h2>
         <p>{itemPreview.description}</p>
@@ -1599,60 +1597,11 @@
     color: color-mix(in oklab, var(--color-base-content) 48%, transparent);
   }
 
-  .media-placeholder::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(135deg, transparent 49.8%, color-mix(in oklab, var(--color-base-content) 7%, transparent) 50%, transparent 50.2%);
-    pointer-events: none;
-  }
-
-  .placeholder-glyph {
-    position: relative;
-    z-index: 1;
-    width: 2.2rem;
-    height: 1.65rem;
-    border: 1.5px solid currentColor;
-    border-radius: 0.35rem;
-    opacity: 0.72;
-  }
-
-  .placeholder-glyph::before {
-    content: '';
-    position: absolute;
-    left: 0.35rem;
-    top: 0.3rem;
-    width: 0.32rem;
-    height: 0.32rem;
-    border: 1.5px solid currentColor;
-    border-radius: 50%;
-  }
-
-  .placeholder-glyph::after {
-    content: '';
-    position: absolute;
-    left: 0.38rem;
-    right: 0.38rem;
-    bottom: 0.34rem;
-    height: 0.6rem;
-    border: 1.5px solid currentColor;
-    border-width: 1.5px 1.5px 0 0;
-    transform: skewX(-35deg) rotate(-25deg);
-  }
-
-  .placeholder-label {
-    position: absolute;
-    z-index: 1;
-    right: 0.55rem;
-    bottom: 0.4rem;
-    color: currentColor;
-    font-weight: 650;
-  }
-
   .item-placeholder {
     width: 5.7rem;
     height: 6.4rem;
   }
+  .media-placeholder :global(.product-image) { height: 100%; }
 
   .unit-copy {
     min-width: 0;
@@ -1898,6 +1847,8 @@
     border-radius: var(--radius-field);
     background: var(--primary-soft);
   }
+
+  .method-media { width: clamp(4rem, 16vw, 7rem); border-radius: var(--radius-field); overflow: hidden; }
 
   .method-icon.large {
     width: 3.6rem;
@@ -2320,24 +2271,7 @@
     box-shadow: 0 24px 70px color-mix(in oklab, var(--color-base-content) 7%, transparent);
   }
 
-  .success-icon {
-    width: 4.5rem;
-    height: 4.5rem;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    background: var(--color-success);
-    color: var(--color-success-content);
-  }
-
-  .success-icon :global(svg) {
-    width: 2.1rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
+  .success-art { width: min(100%, 20rem); border-radius: var(--radius-box); overflow: hidden; }
 
   .success-copy {
     margin-top: 1.5rem;
@@ -2823,10 +2757,6 @@
       padding: 1.25rem 1rem max(1rem, env(safe-area-inset-bottom));
     }
 
-    .success-icon {
-      width: 3.8rem;
-      height: 3.8rem;
-    }
 
 
     .modal-card {
@@ -2869,7 +2799,6 @@
   .whm-app textarea,
 
   .whm-app .form-progress,
-  .whm-app .placeholder-label,
   .whm-app .unit-price,
   .whm-app .unit-description,
   .whm-app .unit-caption,

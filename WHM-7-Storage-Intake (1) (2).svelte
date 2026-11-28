@@ -5,7 +5,7 @@
   import DialogFrame from '$lib/components/ui/dialog.svelte';
   import Brand from '$lib/components/Brand.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
-  import { Archive, ArrowRight, Check, ChevronLeft, ChevronRight, CircleHelp, Copy, ImagePlus, MapPin, Minus, Moon, Plus, Sun, User, Warehouse, X } from '@lucide/svelte';
+  import { Archive, ArrowRight, Camera, Check, ChevronLeft, ChevronRight, CircleHelp, Copy, ImagePlus, ListChecks, MapPin, Minus, Moon, Package, Plus, ShieldCheck, Sun, User, Warehouse, X } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import { nationalPhone, formatNationalPhone, courierAddress } from './src/courier-fields.js';
 
@@ -94,8 +94,7 @@
       description: 'Сфотографируем каждую коробку изнутри перед закрытием',
       price: 390,
       cadence: 'разово',
-      kind: 'once',
-      label: 'Фото'
+      kind: 'once'
     },
     {
       id: 'inventory',
@@ -103,8 +102,7 @@
       description: 'Создадим детальный список предметов',
       price: 490,
       cadence: 'разово',
-      kind: 'once',
-      label: 'Опись'
+      kind: 'once'
     },
     {
       id: 'materials',
@@ -113,10 +111,11 @@
       price: 990,
       cadence: 'разово',
       kind: 'once',
-      label: 'Материалы',
       turnkeyOnly: true
     }
   ];
+
+  const optionIcons = { photos: Camera, inventory: ListChecks, materials: Package };
 
   const serviceDetails = {
     turnkey: {
@@ -1243,6 +1242,7 @@
 
               <div class="option-list">
                 {#each visibleOptions as option}
+                  {@const Icon = optionIcons[option.id] ?? Package}
                   <button
                     type="button"
                     class="option-card"
@@ -1250,7 +1250,7 @@
                     aria-pressed={Boolean(optionSelections[option.id])}
                     onclick={() => toggleOption(option.id)}
                   >
-                    <span class="option-label">{option.label}</span>
+                    <span class="option-label"><Icon size={22} aria-hidden="true" /></span>
                     <span class="option-copy">
                       <strong>{option.title}</strong>
                       <span>{option.description}</span>
@@ -1311,7 +1311,7 @@
                 </section>
 
                 <section class="insurance-result" class:active={insuranceReady}>
-                  <span class="option-label">Защита</span>
+                  <span class="option-label"><ShieldCheck size={22} aria-hidden="true" /></span>
                   <div>
                     <h2>Страховая премия</h2>
                     {#if insuranceReady}
@@ -2963,9 +2963,6 @@
     border-radius: var(--radius-field);
     background: var(--placeholder-bg);
     color: var(--placeholder-content);
-    font-size: var(--type-caption);
-    font-weight: 700;
-    text-align: center;
   }
 
   .option-copy {
@@ -3758,6 +3755,7 @@
   }
 
   .photo-upload-field h3 {
+    margin: 0;
     font-size: 0.925rem;
     line-height: 1.25;
   }
@@ -3844,7 +3842,7 @@
     color: var(--soft-content);
   }
 
-  .guide-grid h3 { font-size: 1.05rem; }
+  .guide-grid h3 { margin: 0; font-size: 1.05rem; }
   .guide-grid .guide-dimensions { color: var(--color-base-content); font-weight: 650; }
   .guide-weight { font-size: 0.85rem; }
 

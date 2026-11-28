@@ -67,6 +67,7 @@ export interface Config {
   };
   blocks: {};
   collections: {
+    'product-images': ProductImage;
     'inventory-sessions': InventorySession;
     'inventory-session-cells': InventorySessionCell;
     'damage-reports': DamageReport;
@@ -94,6 +95,7 @@ export interface Config {
   };
   collectionsJoins: {};
   collectionsSelect: {
+    'product-images': ProductImagesSelect<false> | ProductImagesSelect<true>;
     'inventory-sessions': InventorySessionsSelect<false> | InventorySessionsSelect<true>;
     'inventory-session-cells': InventorySessionCellsSelect<false> | InventorySessionCellsSelect<true>;
     'damage-reports': DamageReportsSelect<false> | DamageReportsSelect<true>;
@@ -159,6 +161,51 @@ export interface UserAuthOperations {
     email: string;
     password: string;
   };
+}
+/**
+ * Откройте нужное место в интерфейсе, замените файл и сохраните. Поддерживаются WebP, AVIF, JPEG и PNG.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "product-images".
+ */
+export interface ProductImage {
+  id: string;
+  slot:
+    | 'error-401-dark'
+    | 'error-401'
+    | 'error-404-dark'
+    | 'error-404'
+    | 'box-s'
+    | 'box-m'
+    | 'box-l'
+    | 'box-xl'
+    | 'item-bicycle'
+    | 'item-clothing'
+    | 'item-furniture'
+    | 'item-photo-placeholder-dark'
+    | 'item-photo-placeholder'
+    | 'item-luggage'
+    | 'onboarding-pickup'
+    | 'onboarding-safe-storage'
+    | 'onboarding-return'
+    | 'item-other'
+    | 'item-painting'
+    | 'warehouse-self-service'
+    | 'request-confirmed'
+    | 'intake-courier-pickup'
+    | 'courier-full-service'
+    | 'intake-self-pack';
+  prefix?: string | null;
+  _objectKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -833,6 +880,24 @@ export interface PayloadMigration {
   batch?: number | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "product-images_select".
+ */
+export interface ProductImagesSelect<T extends boolean = true> {
+  slot?: T;
+  prefix?: T;
+  _objectKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

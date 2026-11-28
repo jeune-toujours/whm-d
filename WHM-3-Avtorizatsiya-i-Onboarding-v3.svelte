@@ -1,8 +1,9 @@
 <script>
   import Input from '$lib/components/ui/input.svelte';
   import Brand from '$lib/components/Brand.svelte';
+  import ProductImage from './src/components/ProductImage.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
-  import { ChevronLeft, Mic, Monitor, Moon, Sun, Truck, Warehouse } from '@lucide/svelte';
+  import { ChevronLeft, Mic, Moon, Sun, Warehouse } from '@lucide/svelte';
   /*
    * WHM-3 — Авторизация и Онбординг
    *
@@ -25,17 +26,17 @@
     {
       title: 'Мы заберём ваши вещи',
       description: 'Команда приедет, упакует и маркирует — вам ничего не нужно делать.',
-      glyph: 'courier'
+      image: 'onboarding-pickup'
     },
     {
       title: 'Храним в безопасности',
       description: 'Адресное хранение на охраняемом складе. Каждая вещь — с QR-кодом и фото.',
-      glyph: 'warehouse'
+      image: 'onboarding-safe-storage'
     },
     {
       title: 'Возврат в 1 клик',
       description: 'Выберите нужные коробки в приложении — доставим на следующий день.',
-      glyph: 'delivery'
+      image: 'onboarding-return'
     }
   ];
 
@@ -547,14 +548,8 @@
 
     {:else if screen === 'onboarding'}
       <div class="onboarding-slide">
-        <div class="slide-glyph" aria-hidden="true">
-          {#if onboardingSlides[slideIndex].glyph === 'courier'}
-            <Truck aria-hidden="true" />
-          {:else if onboardingSlides[slideIndex].glyph === 'warehouse'}
-            <Warehouse aria-hidden="true" />
-          {:else}
-            <Monitor aria-hidden="true" />
-          {/if}
+        <div class="onboarding-art">
+          <ProductImage slot={onboardingSlides[slideIndex].image} eager />
         </div>
         <h1>{onboardingSlides[slideIndex].title}</h1>
         <p>{onboardingSlides[slideIndex].description}</p>
@@ -756,11 +751,7 @@
   .otp-actions { margin-top: 1.25rem; display: grid; gap: 0.5rem; justify-items: start; }
 
   .onboarding-slide { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0.9rem; }
-  .slide-glyph {
-    width: 5rem; height: 5rem; display: grid; place-items: center; border-radius: 50%;
-    background: var(--primary-faint); color: var(--color-base-content);
-  }
-  .slide-glyph :global(svg) { width: 2.3rem; fill: none; stroke: currentColor; stroke-width: 1.6; }
+  .onboarding-art { width: min(100%, 25rem); border-radius: var(--radius-box); overflow: hidden; }
   .onboarding-slide h1 { margin: 0; font-size: var(--type-h1); font-weight: 800; }
   .onboarding-slide p { margin: 0; max-width: 24rem; color: var(--soft-content); }
 

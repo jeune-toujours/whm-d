@@ -4,6 +4,7 @@ import { DomainError } from './domain'
 import { audit } from './audit'
 import { inventoryCollections } from './inventory-collections'
 import { problemCollections } from './problem-collections'
+import { productImages } from './product-images'
 
 const owner: Field = { name: 'owner', label: 'Клиент', type: 'relationship', relationTo: 'users', required: true, index: true }
 const name: Field = { name: 'name', label: 'Название', type: 'text', required: true }
@@ -21,6 +22,7 @@ const immutableWorkflow: CollectionConfig['hooks'] = {
 const internal = (slug: string, fields: Field[], read = office): CollectionConfig => ({ slug, admin: { group: 'Системные записи' }, access: { create: never, read, update: never, delete: never }, fields })
 
 export const collections: CollectionConfig[] = [
+  productImages,
   ...inventoryCollections,
   ...problemCollections,
   {

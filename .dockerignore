@@ -2,7 +2,11 @@
 .vercel
 node_modules
 dist
-backend
+backend/*
+!backend/src/
+backend/src/*
+!backend/src/product-assets/
+!backend/src/product-assets/**
 .env
 .env.*
 s3.env

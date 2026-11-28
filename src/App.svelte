@@ -159,7 +159,7 @@
   {:else if root === 'home'}
     <Home initialTheme={theme} userName={demo.profile.firstName} onLoadDashboard={() => dashboardFrom(demo)} onOpenItem={(unit) => openItem(unit, 'home')} onGoToHandover={() => navigate('intake')} onGoToReturn={() => openReturn()} onQuickReturn={(unit) => openReturn([unit.id])} onOpenActiveOrder={() => navigate('order')} onOpenActiveOrdersList={() => navigate('order')} onOpenHistory={() => navigate('history')} onOpenProfile={() => navigate('profile')} onOpenSupport={() => openSupport()} />
   {:else if root === 'item'}
-    {#if item}<ItemDetail {item} initialTheme={theme} onBack={() => navigate(itemBackRoute)} onReturn={(unit) => openReturn([unit.id])} onSupport={(context) => openSupport(context)} onOpenDocument={() => openInfo('Документы по вещи', 'Акт приёмки и фотофиксация станут доступны после подключения склада и документооборота.', `item/${item.id}`)} />{:else}<InfoScreen initialTheme={theme} title="Вещь не найдена" description="В текущем демо-сценарии нет доступных вещей." onBack={() => navigate('home')} />{/if}
+    {#if item}<ItemDetail {item} initialTheme={theme} onBack={() => navigate(itemBackRoute)} onReturn={(unit) => openReturn([unit.id])} onSupport={(context) => openSupport(context)} onOpenDocument={() => openInfo('Документы по вещи', 'Акт приёмки и фотофиксация станут доступны после подключения склада и документооборота.', `item/${item.id}`)} />{:else}<InfoScreen initialTheme={theme} image="error-404" title="Вещь не найдена" description="В текущем демо-сценарии нет доступных вещей." onBack={() => navigate('home')} />{/if}
   {:else if root === 'order'}
     {#if demo.activeOrder}<ActiveOrder initialTheme={theme} order={demo.activeOrder} autoRefreshMs={0} onRefresh={() => demo.activeOrder} onCancel={cancelOrder} onContactCourier={() => openInfo('Связь с курьером', 'Контакт курьера появится после назначения исполнителя в реальной системе.', 'order')} onSupport={(context) => openSupport(context, 'incident')} onBack={() => navigate('home')} onHome={() => navigate('home')} onItemOpen={(unit) => openItem(unit, 'order')} onOpenHistory={() => navigate('history')} onDownloadDocument={() => openInfo('Акт по заказу', 'В демо-контуре документ не формируется. После подключения бэкенда здесь появится акт заказа.', 'order')} />{:else}<InfoScreen initialTheme={theme} title="Активных заказов нет" description="Оформите сдачу вещей или возврат, чтобы увидеть отслеживание заказа." onBack={() => navigate('home')} />{/if}
   {:else if root === 'intake'}
@@ -176,8 +176,10 @@
     <Subscription profile={profileFrom(demo)} unitCount={demo.units.length} hasActiveOrder={Boolean(demo.activeOrder && !['completed', 'cancelled'].includes(demo.activeOrder.status))} initialTheme={theme} onBack={() => navigate('profile')} onChangePlan={changePlan} onPause={pauseSubscription} onReturn={() => openReturn()} onOpenPayments={() => navigate('payments')} />
   {:else if root === 'payments'}
     <Payments payments={demo.profile.recentPayments} initialTheme={theme} onBack={() => navigate('profile')} onReceipt={() => openInfo('Чек', 'Фискальный чек недоступен в демо-контуре. Реальные платежи не проводятся.', 'payments')} />
-  {:else}
+  {:else if root === 'info'}
     <InfoScreen initialTheme={theme} title={infoTitle} description={infoDescription} onBack={() => navigate(infoBackRoute)} />
+  {:else}
+    <InfoScreen initialTheme={theme} image="error-404" title="Экран не найден" description="Вернитесь на главную страницу." onBack={() => navigate('home')} />
   {/if}
 {/key}
 {#if !['signin', 'intake', 'return', 'checkout'].includes(root)}<AppFooter current={root} />{/if}

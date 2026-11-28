@@ -230,8 +230,7 @@
   .page .amount small.refunded { color: var(--ui-muted-foreground); }
   .whm-app .active-order-banner { border-inline-start: 3px solid var(--ui-primary); background: var(--ui-card); }
   .whm-app .service-card .service-media {
-    align-content: center; gap: .6rem; background: var(--ui-muted); color: var(--ui-muted-foreground);
-    border: 0; border-block-end: 1px dashed var(--ui-line);
+    background: var(--ui-muted); border-block-end: 1px solid var(--ui-line);
   }
   .whm-app .service-card .card-link-button { text-decoration: none; }
   .whm-app .progress-dots span { border-radius: 2px; width: clamp(.8rem, 3vw, 1.65rem); height: .26rem; }

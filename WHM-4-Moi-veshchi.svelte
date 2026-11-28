@@ -1,6 +1,7 @@
 <script>
   import StorageSummary from './src/components/StorageSummary.svelte';
-  import { Image as ImageIcon } from '@lucide/svelte';
+  import ProductImage from './src/components/ProductImage.svelte';
+  import { itemImageSlot, itemPhoto } from './src/product-images.js';
   import Brand from '$lib/components/Brand.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
   import { ArrowRight, ChevronRight, CircleHelp, Moon, RefreshCw, Search, Sun, TriangleAlert, User, Warehouse } from '@lucide/svelte';
@@ -354,8 +355,8 @@
         {#each filteredUnits as unit}
           <article data-slot="card" class="unit-card">
             <button class="unit-main" type="button" onclick={() => openItemDetails(unit)}>
-              <span class="media-placeholder item-placeholder" role="img" aria-label="Плейсхолдер фотографии">
-                <ImageIcon size={23} strokeWidth={1.5} aria-hidden="true" />
+              <span class="media-placeholder item-placeholder">
+                <ProductImage slot={itemImageSlot(unit, isDark)} photo={itemPhoto(unit)} />
               </span>
               <span class="unit-copy">
                 <span class="unit-title-row">
@@ -848,6 +849,7 @@
     width: 5.4rem;
     height: 6rem;
   }
+  .item-placeholder :global(.product-image) { height: 100%; }
 
   .unit-copy {
     min-width: 0;

@@ -1,8 +1,10 @@
 <script>
   import Brand from '$lib/components/Brand.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
-  import { Check, Copy, ExternalLink, Camera, Image, Video } from '@lucide/svelte';
+  import { Check, Copy, ExternalLink, Camera, Video } from '@lucide/svelte';
   import BackButton from '../components/BackButton.svelte';
+  import ProductImage from '../components/ProductImage.svelte';
+  import { itemImageSlot, itemPhoto } from '../product-images.js';
   import { formatMoney } from '../demo.js';
   import { clientMediaURL } from '../api.js';
 
@@ -46,10 +48,8 @@
 
     <div class="columns">
       <div class="main-column">
-        <section class="visual-card" aria-label="Плейсхолдер фотографии вещи">
-          <Image aria-hidden="true" />
-          <span class="placeholder-title">Место для фотографии</span>
-          <span class="visual-label">{live ? 'Фотографии доступны в материалах приёмки после загрузки сотрудником.' : 'Фотография появится после подключения складского контура'}</span>
+        <section class="visual-card" aria-label="Изображение вещи">
+          <ProductImage slot={itemImageSlot(item, dark)} photo={itemPhoto(item)} eager />
         </section>
 
         <section data-slot="card" class="card">
@@ -120,7 +120,7 @@
   .detail-page.dark{--bg:#24231f;--surface:#292824;--soft:#313029;--line:#47453d;--ink:#f3f0e8;--muted:#b2afa5;--yellow:#e6aa35}
   .header{height:76px;max-width:1112px;margin:auto;padding:0 24px;display:flex;align-items:center;gap:16px}.brand{display:flex;align-items:center;gap:8px;min-width:0}.header-link{flex:0 0 auto;margin-left:auto;border:0;background:transparent;color:var(--ink);font-weight:700}
   .shell{max-width:1112px;margin:30px auto 70px;padding:0 24px}.eyebrow{color:var(--muted);font-size:13px}.eyebrow span{padding:0 8px}.title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin:14px 0 28px}.title-row h1{font-size:clamp(30px,4vw,46px);line-height:1.15;letter-spacing:-.04em;margin:0}.title-row p{margin:10px 0 0;color:var(--muted)}.status{flex:0 0 auto;padding:8px 14px;border-radius:100px;background:#e7f5e8;color:#236532;font-size:12px;font-weight:800}.status.archive{background:var(--soft);color:var(--muted)}
-  .columns{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:24px}.main-column,.side-column{display:grid;align-content:start;gap:20px}.visual-card{height:330px;position:relative;display:grid;place-items:center;align-content:center;gap:12px;overflow:hidden;border-radius:20px;background:var(--soft);border:1px dashed var(--line);color:var(--muted)}.visual-card>:global(svg){width:42px;height:42px}.placeholder-title{font-size:15px;font-weight:700}.visual-label{position:absolute;bottom:17px;left:20px;color:var(--muted);font-size:11px}
+  .columns{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:24px}.main-column,.side-column{display:grid;align-content:start;gap:20px}.visual-card{height:330px;position:relative;display:grid;place-items:center;align-content:center;gap:12px;overflow:hidden;border-radius:20px;background:var(--soft);border:1px dashed var(--line);color:var(--muted)}.visual-card :global(.product-image){height:100%}
   .card{padding:24px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}.section-title{display:flex;justify-content:space-between;align-items:center;gap:12px}.section-title h2{margin:0;font-size:19px}.section-title span,.muted,.note{color:var(--muted);font-size:13px}.contents{list-style:none;margin:20px 0;padding:0;display:grid;gap:13px}.contents li{display:flex;align-items:center;gap:11px}.check{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#ffedaa;font-weight:800;font-size:14px;color:#4a3c0b}.note{margin:16px 0 0}.timeline{list-style:none;margin:20px 0 0;padding:0}.timeline li{display:flex;gap:16px;position:relative;padding-bottom:23px}.timeline li:last-child{padding-bottom:0}.timeline li:not(:last-child):before{content:'';position:absolute;left:8px;top:20px;bottom:1px;width:2px;background:var(--line)}.dot{width:18px;height:18px;flex:0 0 18px;border:5px solid var(--yellow);border-radius:50%}.timeline strong,.timeline small{display:block}.timeline small{color:var(--muted);margin-top:3px}
   .media-list{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:17px}.media-list>div{border:1px dashed var(--line);background:var(--soft);border-radius:10px;padding:16px;display:grid;gap:4px}.media-list :global(svg){width:20px;height:20px;color:var(--muted)}.media-list strong{font-size:13px}.media-list small{font-size:11px;color:var(--muted)}
   dl{margin:20px 0 0}dl>div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}dt{color:var(--muted)}dd{margin:0;text-align:right;font-weight:700}.copy{display:inline-flex;align-items:center;gap:5px;padding:0;border:0;background:none;color:var(--ink);font-weight:700}.price{display:flex;justify-content:space-between;align-items:end;gap:8px;margin:22px 0}.price span{font-size:13px;color:var(--muted)}.price strong{font-size:23px;white-space:nowrap}.price small{font-size:12px;font-weight:500;color:var(--muted)}.primary,.secondary{width:100%;min-height:52px;border-radius:10px;font-weight:800}.primary{display:flex;align-items:center;justify-content:space-between;padding:0 18px;border:0;background:var(--yellow);color:#171717}.secondary{border:1px solid var(--line);background:var(--surface);color:var(--ink)}.text-link{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--ink);font-weight:700;text-align:left;padding:4px 0}.warning{padding:12px;border-radius:9px;background:#fff1d4;color:#7b4b00;font-size:13px}

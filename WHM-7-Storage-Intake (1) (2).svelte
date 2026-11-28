@@ -5,7 +5,7 @@
   import DialogFrame from '$lib/components/ui/dialog.svelte';
   import Brand from '$lib/components/Brand.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
-  import { Archive, ArrowRight, Check, ChevronLeft, ChevronRight, CircleHelp, Copy, MapPin, Minus, Moon, Plus, Sun, User, Warehouse, X } from '@lucide/svelte';
+  import { Archive, ArrowRight, Check, ChevronLeft, ChevronRight, CircleHelp, Copy, ImagePlus, MapPin, Minus, Moon, Plus, Sun, User, Warehouse, X } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import { nationalPhone, formatNationalPhone, courierAddress } from './src/courier-fields.js';
 
@@ -79,7 +79,8 @@
 
   const demoSeparateItems = [
     { id: 'bike', title: 'Велосипед', price: 1490 },
-    { id: 'ski', title: 'Лыжи / сноуборд', price: 790 },
+    { id: 'clothing', title: 'Одежда', price: 690 },
+    { id: 'furniture', title: 'Мебель', price: 1790 },
     { id: 'suitcase', title: 'Чемодан', price: 890 },
     { id: 'picture', title: 'Картина / зеркало', price: 1290 }
   ];
@@ -214,8 +215,16 @@
   let serviceInfoOpen = $state('');
   let oversizeOpen = $state(false);
   let oversizeDescription = $state('');
-  let oversizePhotoName = $state('');
-  let oversizePhotoSize = $state(0);
+  let oversizePreview = $state('');
+  let oversizeError = $state('');
+  let oversizeSubmitting = $state(false);
+  const oversizePhotoLimit = 25 * 1024 * 1024;
+
+  $effect(() => {
+    const preview = oversizeFile ? URL.createObjectURL(oversizeFile) : '';
+    oversizePreview = preview;
+    return () => { if (preview) URL.revokeObjectURL(preview); };
+  });
   let exitDialogOpen = $state(false);
   let toast = $state(null);
   let toastTimer;
@@ -740,27 +749,24 @@
   }
 
   function handleOversizePhoto(event) {
-    const file = event.currentTarget.files?.[0];
-    if (!file) {
-      oversizePhotoName = '';
-      oversizePhotoSize = 0;
-      return;
-    }
-    if (!file.type.startsWith('image/')) {
-      event.currentTarget.value = '';
-      showToast('Добавьте фотографию в формате изображения');
-      return;
-    }
-    oversizeFile = file;
-    oversizePhotoName = file.name;
-    oversizePhotoSize = file.size;
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    oversizeError = file && !file.type.startsWith('image/') ? 'Выберите файл в формате изображения.'
+      : file && file.size > oversizePhotoLimit ? 'Размер фотографии должен быть не больше 25 МБ.' : '';
+    if (oversizeError) input.value = '';
+    oversizeFile = oversizeError ? null : file ?? null;
   }
 
   function openOversizeForm() {
-    oversizeDescription = '';
-    oversizePhotoName = '';
-    oversizePhotoSize = 0;
     oversizeOpen = true;
+  }
+
+  function closeOversizeForm() {
+    if (oversizeSubmitting) return;
+    oversizeOpen = false;
+    oversizeDescription = '';
+    oversizeError = '';
+    oversizeFile = null;
   }
 
   function removeOversizeItem(id) {
@@ -769,22 +775,33 @@
   }
 
   async function submitOversize() {
-    if (oversizeDescription.trim().length < 10 || !oversizePhotoName) return;
-    if (live) { const result = await onOversizeRequest({ description: oversizeDescription, file: oversizeFile }); if (result?.ok === false) { showToast(result.message); return; } oversizeOpen = false; showToast('Запрос индивидуального расчёта сохранён. Ответ появится в поддержке.'); return; }
-    oversizeItems = [
-      ...oversizeItems,
-      {
-        id: 'oversize-' + Date.now(),
-        description: oversizeDescription.trim(),
-        photoName: oversizePhotoName,
-        photoSize: oversizePhotoSize
+    const description = oversizeDescription.trim();
+    const file = oversizeFile;
+    if (description.length < 10 || !file || oversizeSubmitting) return;
+    if (live) {
+      oversizeSubmitting = true;
+      try {
+        const result = await onOversizeRequest({ description, file });
+        if (result?.ok === false) {
+          showToast(result.message || 'Не удалось сохранить запрос.');
+          return;
+        }
+      } catch {
+        showToast('Не удалось сохранить запрос. Попробуйте ещё раз.');
+        return;
+      } finally {
+        oversizeSubmitting = false;
       }
-    ];
-    oversizeOpen = false;
-    oversizeDescription = '';
-    oversizePhotoName = '';
-    oversizePhotoSize = 0;
-    showToast('Негабаритный предмет добавлен');
+    } else {
+      oversizeItems = [...oversizeItems, {
+        id: 'oversize-' + Date.now(),
+        description,
+        photoName: file.name,
+        photoSize: file.size
+      }];
+    }
+    closeOversizeForm();
+    showToast(live ? 'Запрос сохранён. Ответ появится в поддержке.' : 'Негабаритный предмет добавлен');
   }
 
   function finishToOrder() {
@@ -1915,9 +1932,10 @@
               <div class="guide-media">
                 <ProductImage slot={itemImageSlot(item, isDark)} />
               </div>
-              <h2>{item.title} · {item.dimensions}</h2>
+              <h3>{item.title}</h3>
+              {#if item.dimensions}<p class="guide-dimensions">{item.dimensions}</p>{/if}
               <p>{item.example}</p>
-              <p>Ограничение по весу: {item.weightLimit}</p>
+              {#if item.weightLimit}<p class="guide-weight">Вес {item.weightLimit}</p>{/if}
             </article>
           {/each}
         </div>
@@ -1930,7 +1948,7 @@
   {/if}
 
   {#if oversizeOpen}
-    <DialogFrame onDismiss={() => (oversizeOpen = false)}>
+    <DialogFrame onDismiss={closeOversizeForm}>
       {#snippet children(dialogProps)}
         <dialog {...dialogProps}
         open
@@ -1947,7 +1965,8 @@
             type="button"
             data-slot="button" class="icon-button {buttonVariants({ variant: 'outline', size: 'icon' })}"
             aria-label="Закрыть"
-            onclick={() => (oversizeOpen = false)}
+            disabled={oversizeSubmitting}
+            onclick={closeOversizeForm}
           >
             <X aria-hidden="true" />
           </button>
@@ -1960,32 +1979,43 @@
             bind:value={oversizeDescription}
           ></textarea>
         </label>
-        <label class="photo-upload-field">
-          <span class="field-label">Фотография предмета <strong>обязательно</strong></span>
-          <span class="photo-upload-placeholder media-placeholder">
-            <span class="media-label">
-              {oversizePhotoName || 'Добавьте фотографию предмета'}
-            </span>
-            <span class="upload-action">
-              {oversizePhotoName ? 'Заменить фотографию' : 'Выбрать фотографию'}
-            </span>
-          </span>
+        <div class="photo-upload-field">
+          <h3 id="oversize-photo-title">Фотография предмета</h3>
+          <p id="oversize-photo-hint">Обязательно · Изображение до 25 МБ</p>
           <input
+            id="oversize-photo"
             type="file"
             accept="image/*"
-            capture="environment"
             required
+            disabled={oversizeSubmitting}
+            aria-labelledby="oversize-photo-title"
+            aria-describedby={oversizeError ? 'oversize-photo-hint oversize-photo-error' : 'oversize-photo-hint'}
+            aria-invalid={Boolean(oversizeError)}
             onchange={handleOversizePhoto}
           />
-        </label>
+          <label class="photo-dropzone" for="oversize-photo">
+            <span class="photo-upload-icon">
+              {#if oversizePreview}
+                <img src={oversizePreview} alt="" />
+              {:else}
+                <ImagePlus size={21} aria-hidden="true" />
+              {/if}
+            </span>
+            <span class="photo-upload-copy">
+              <strong>{oversizeFile ? 'Заменить фото' : 'Выбрать фото'}</strong>
+              <small aria-live="polite">{oversizeFile?.name ?? 'Открыть камеру или галерею'}</small>
+            </span>
+          </label>
+          {#if oversizeError}<p id="oversize-photo-error" role="alert">{oversizeError}</p>{/if}
+        </div>
         <p class="modal-note">Менеджер перезвонит и рассчитает стоимость вручную.</p>
         <button
           type="button"
           data-slot="button" class="primary-button {buttonVariants()}"
-          disabled={oversizeDescription.trim().length < 10 || !oversizePhotoName}
+          disabled={oversizeDescription.trim().length < 10 || !oversizeFile || oversizeSubmitting}
           onclick={submitOversize}
         >
-          Добавить предмет
+          {oversizeSubmitting ? 'Отправляем…' : 'Добавить предмет'}
         </button>
       </dialog>
       {/snippet}
@@ -2582,10 +2612,10 @@
   .service-card {
     display: grid;
     width: 100%;
-    min-height: 12rem;
     padding: 0;
     overflow: hidden;
-    grid-template-columns: 7rem 1fr;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 1fr);
     text-align: left;
     border: var(--border) solid var(--soft-border);
     border-radius: var(--radius-box);
@@ -2600,25 +2630,17 @@
   }
 
   .service-media {
-    display: grid;
     width: 100%;
-    min-width: 0;
-    min-height: 0;
+    aspect-ratio: 16 / 9;
     overflow: hidden;
   }
 
-  .service-media :global(.product-image) { height: 100%; }
-
-  @media (width < 60rem) {
-    article.service-card {
-      min-height: 0;
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    article.service-card .service-media {
-      aspect-ratio: 16 / 9;
-      max-height: 12rem;
-    }
+  .service-media :global(.product-image),
+  .item-media :global(.product-image),
+  .compact-media :global(.product-image),
+  .guide-media :global(.product-image) {
+    height: 100%;
+    object-fit: cover;
   }
 
   .service-card-copy {
@@ -2719,11 +2741,9 @@
   }
 
   .item-media {
-    display: grid;
-    min-height: 5.75rem;
+    aspect-ratio: 1;
+    align-self: start;
     overflow: hidden;
-    place-items: center;
-    text-align: center;
     border-radius: calc(var(--radius-box) - 0.3rem);
   }
 
@@ -2795,11 +2815,12 @@
   }
 
   .separate-card {
+    --compact-media-size: 3.45rem;
     display: grid;
     width: 100%;
     min-height: 4.5rem;
     padding: 0.65rem;
-    grid-template-columns: 3rem minmax(0, 1fr) auto;
+    grid-template-columns: var(--compact-media-size) minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.75rem;
     text-align: left;
@@ -2809,13 +2830,11 @@
   }
 
   .compact-media {
-    width: 3rem;
-    height: 3rem;
+    width: 100%;
+    aspect-ratio: 1;
     border-radius: calc(var(--radius-field) - 0.15rem);
     overflow: hidden;
   }
-
-  .compact-media :global(.product-image) { height: 100%; }
 
   .separate-copy {
     display: flex;
@@ -3038,6 +3057,7 @@
     height: 1.6rem;
     border-radius: 999px;
     background: var(--color-base-300);
+    box-shadow: inset 0 0 0 1px var(--soft-border);
     transition: background 160ms ease;
   }
 
@@ -3055,6 +3075,7 @@
 
   .option-card.selected .toggle {
     background: var(--color-primary);
+    box-shadow: none;
   }
 
   .option-card.selected .toggle span {
@@ -3731,24 +3752,21 @@
   }
 
   .photo-upload-field {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .photo-upload-field .field-label strong {
-    color: var(--color-error);
-  }
-
-  .photo-upload-placeholder {
+    position: relative;
     display: grid;
-    min-height: 8rem;
-    padding: 1rem;
-    place-items: center;
-    gap: 0.5rem;
-    border: var(--border) dashed var(--placeholder-content);
-    border-radius: var(--radius-field);
-    text-align: center;
-    cursor: pointer;
+    gap: 0.35rem;
+  }
+
+  .photo-upload-field h3 {
+    font-size: 0.925rem;
+    line-height: 1.25;
+  }
+
+  .photo-upload-field p,
+  .photo-upload-copy small {
+    color: var(--soft-content);
+    font-size: 0.825rem;
+    overflow-wrap: anywhere;
   }
 
   .photo-upload-field input {
@@ -3759,34 +3777,83 @@
     opacity: 0;
   }
 
-  .upload-action {
-    font-weight: 700;
-    text-decoration: underline;
-    text-underline-offset: 0.2rem;
+  .photo-upload-field p[role='alert'] {
+    color: var(--color-error);
+  }
+
+  .photo-dropzone {
+    display: grid;
+    padding: 0.8rem;
+    margin-top: 0.35rem;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.8rem;
+    border: var(--border) dashed var(--placeholder-content);
+    border-radius: var(--radius-field);
+    background: var(--color-base-200);
+    cursor: pointer;
+  }
+
+  .photo-dropzone:hover {
+    border-color: var(--color-primary);
+    background: var(--primary-soft);
+  }
+
+  .photo-upload-field:has(input:focus-visible) .photo-dropzone {
+    outline: 2px solid var(--ui-ring);
+    outline-offset: 3px;
+  }
+
+  .photo-upload-icon {
+    display: grid;
+    width: 3rem;
+    aspect-ratio: 1;
+    place-items: center;
+    overflow: hidden;
+    border-radius: calc(var(--radius-field) - 0.15rem);
+    background: var(--color-base-100);
+  }
+
+  .photo-upload-icon img { width: 100%; height: 100%; object-fit: cover; }
+
+  .photo-upload-copy {
+    display: grid;
+    gap: 0.2rem;
+    font-size: 0.9rem;
+  }
+
+  .guide-modal {
+    width: min(100%, 45rem);
   }
 
   .guide-grid {
     display: grid;
-    gap: 0.75rem;
+    gap: 1rem;
   }
 
   .guide-grid article {
     display: flex;
     flex-direction: column;
-    gap: 0.45rem;
+    gap: 0.4rem;
+    padding: 1rem;
+    border: var(--border) solid var(--soft-border);
+    border-radius: var(--radius-box);
   }
 
   .guide-grid article p {
     color: var(--soft-content);
   }
 
+  .guide-grid h3 { font-size: 1.05rem; }
+  .guide-grid .guide-dimensions { color: var(--color-base-content); font-weight: 650; }
+  .guide-weight { font-size: 0.85rem; }
+
   .guide-media {
-    display: grid;
-    min-height: 7rem;
-    place-items: center;
+    width: min(100%, 11rem);
+    margin: 0 auto 0.4rem;
+    aspect-ratio: 1;
     border-radius: var(--radius-field);
     overflow: hidden;
-    text-align: center;
   }
 
   .confirm-modal {
@@ -3827,10 +3894,6 @@
       justify-content: space-between;
     }
 
-    .service-card {
-      grid-template-columns: 11rem 1fr;
-    }
-
     .box-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -3854,8 +3917,13 @@
 
     .guide-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.5rem;
     }
 
+  }
+
+  @media (min-width: 44rem) {
+    .service-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 
   @media (min-width: 60rem) {
@@ -3865,20 +3933,6 @@
 
     .home-content {
       gap: 1.25rem;
-    }
-
-    .service-stack {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .service-card {
-      min-height: 23rem;
-      grid-template-columns: 1fr;
-      grid-template-rows: 11rem 1fr;
-    }
-
-    .service-media {
-      min-height: 11rem;
     }
 
     .sticky-bar {
@@ -3914,23 +3968,13 @@
       padding-inline: 0.75rem;
     }
 
-    .service-card {
-      grid-template-columns: 5.75rem 1fr;
-      min-height: 10.5rem;
-    }
-
     .service-card-copy {
       padding: 0.75rem;
     }
 
     .separate-card {
-      grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+      --compact-media-size: 2.99rem;
       gap: 0.5rem;
-    }
-
-    .compact-media {
-      width: 2.6rem;
-      height: 2.6rem;
     }
 
     .compact-stepper {

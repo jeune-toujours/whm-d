@@ -20,14 +20,13 @@
    *
    * API hooks:
    * - onLoadProfile()                 -> { firstName, lastName, phone, email,
-   *                                         planId, monthlyPrice, paymentMethod,
+   *                                         monthlyPrice, paymentMethod,
    *                                         nextChargeDate, recentPayments,
    *                                         hasStoredItems, hasActiveOrders }
    * - onSaveProfile(data)             -> { ok, message? }                     (имя, фамилия, email)
    * - onRequestPhoneChange(newPhone)  -> { ok, message? }                     (отправка OTP на новый номер)
    * - onConfirmPhoneChange(code)      -> { ok, phone?, message? }             (подтверждение OTP)
    * - onChangePaymentMethod(draft)    -> { ok, paymentMethod?, message? }     (внешний эквайринг)
-   * - onChangePlan(planId)            -> { ok, plan?, message? }
    * - onPauseSubscription()           -> { ok, message? }
    * - onOpenAllPayments()             -> WHM-11 (фильтр «Оплата»)
    * - onOpenReceipt(payment)
@@ -39,12 +38,6 @@
    * - onDeleteAccount()               -> { ok, message? }
    */
 
-  const demoPlans = [
-    { id: 'basic', title: 'Базовый', volume: 'до 4 коробок', price: 990 },
-    { id: 'standard', title: 'Стандарт', volume: 'до 10 коробок', price: 1990 },
-    { id: 'premium', title: 'Премиум', volume: 'до 25 коробок', price: 3490 }
-  ];
-
   const paymentStatusLabel = { paid: 'Оплачено', refunded: 'Возврат', failed: 'Ошибка' };
 
   const demoProfile = {
@@ -52,7 +45,6 @@
     lastName: 'Соколова',
     phone: '+7 999 123-45-67',
     email: 'anna@example.com',
-    planId: 'standard',
     monthlyPrice: 1990,
     nextChargeDate: '1 сентября 2026',
     paymentMethod: { brand: 'Mastercard', last4: '4242' },
@@ -98,12 +90,6 @@
     };
   }
 
-  async function defaultChangePlan(planId) {
-    await delay(600);
-    const plan = demoPlans.find((item) => item.id === planId);
-    return { ok: true, plan };
-  }
-
   function extractPhoneDigits(value) {
     const digits = (value || '').replace(/\D/g, '');
     return digits.length > 10 ? digits.slice(-10) : digits;
@@ -117,7 +103,6 @@
 
   let {
     initialTheme = 'bumblebee',
-    planOptions = demoPlans,
     otpLength = 4,
     simulation = false,
     onLoadProfile = defaultLoadProfile,
@@ -125,7 +110,6 @@
     onRequestPhoneChange = defaultRequestPhoneChange,
     onConfirmPhoneChange = defaultConfirmPhoneChange,
     onChangePaymentMethod = defaultChangePaymentMethod,
-    onChangePlan = defaultChangePlan,
     onPauseSubscription = async () => ({ ok: true }),
     onOpenSubscription = () => {},
     onOpenAllPayments = () => {},
@@ -150,7 +134,6 @@
   let phone = $state('');
   let phoneDigits = $state('');
   let email = $state('');
-  let planId = $state('');
   let monthlyPrice = $state(0);
   let nextChargeDate = $state('');
   let paymentMethod = $state(null);
@@ -174,11 +157,6 @@
   let otpBusy = $state(false);
   let resendCooldown = $state(0);
   let resendTimer = null;
-
-  let planModalOpen = $state(false);
-  let selectedPlanId = $state('');
-  let planActionError = $state('');
-  let planBusy = $state(false);
 
   let paymentModalOpen = $state(false);
   let cardError = $state('');
@@ -213,7 +191,6 @@
       phone = data?.phone ?? '';
       phoneDigits = extractPhoneDigits(phone);
       email = data?.email ?? '';
-      planId = data?.planId ?? '';
       monthlyPrice = data?.monthlyPrice ?? 0;
       nextChargeDate = data?.nextChargeDate ?? '';
       paymentMethod = data?.paymentMethod ?? null;
@@ -388,53 +365,6 @@
     }
   }
 
-  function openPlanModal() {
-    selectedPlanId = planId;
-    planActionError = '';
-    planModalOpen = true;
-  }
-
-  function closePlanModal() {
-    planModalOpen = false;
-  }
-
-  async function confirmPlanChange() {
-    const nextPlan = planOptions.find((plan) => plan.id === selectedPlanId);
-    const activePlan = planOptions.find((plan) => plan.id === planId);
-    if (!nextPlan || nextPlan.id === planId) {
-      planModalOpen = false;
-      return;
-    }
-
-    const isDowngrade = activePlan && nextPlan.price < activePlan.price;
-    if (isDowngrade && hasStoredItems) {
-      planActionError = 'Нельзя понизить тариф при вещах на хранении. Сначала оформите возврат.';
-      return;
-    }
-
-    planBusy = true;
-    planActionError = '';
-    try {
-      const result = await onChangePlan(nextPlan.id);
-      if (result?.ok === false) {
-        planActionError = result.message || 'Не удалось изменить тариф.';
-        return;
-      }
-      planId = nextPlan.id;
-      monthlyPrice = nextPlan.price;
-      planModalOpen = false;
-    } catch (error) {
-      planActionError = 'Нет соединения. Попробуйте ещё раз.';
-    } finally {
-      planBusy = false;
-    }
-  }
-
-  function goToReturnFromPlan() {
-    planModalOpen = false;
-    onGoToReturn();
-  }
-
   function openPaymentModal() {
     cardError = '';
     paymentModalOpen = true;
@@ -519,7 +449,6 @@
   }
 
   let isDark = $derived(theme === 'halloween');
-  let currentPlan = $derived(planOptions.find((plan) => plan.id === planId));
   let fullName = $derived(`${firstName} ${lastName}`.trim() || 'Клиент');
   let editFormattedPhone = $derived(formatPhoneDigits(editPhoneDigits));
   let maskedPendingPhone = $derived(formatPhoneDigits(pendingPhoneDigits));
@@ -527,7 +456,7 @@
 
 <svelte:head>
   <title>Профиль и биллинг · Клиентский интерфейс</title>
-  <meta name="description" content="Личные данные, подписка и оплата хранения" />
+  <meta name="description" content="Личные данные и оплата хранения" />
 </svelte:head>
 
 <div class="whm-app" data-theme={theme}>
@@ -558,7 +487,7 @@
   <main class="page-shell profile-shell">
     <div class="page-heading">
       <h1>Профиль и биллинг</h1>
-      <p>Личные данные, подписка и способ оплаты хранения.</p>
+      <p>Личные данные и оплата хранения.</p>
     </div>
 
     {#if loadError}
@@ -588,20 +517,13 @@
 
       <section data-slot="card" class="section-card billing-card">
         <div class="section-head">
-          <h2>Подписка и оплата</h2>
+          <h2>Хранение и оплата</h2>
           <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={onOpenSubscription}>Подробнее</button>
         </div>
-        <div class="plan-summary">
-          <div>
-            <span class="field-label">Текущий тариф</span>
-            <strong>{currentPlan?.title ?? 'Тариф не выбран'}</strong>
-            {#if currentPlan?.volume}<span class="field-caption">{currentPlan.volume}</span>{/if}
-          </div>
-          <div>
-            <span class="field-label">Стоимость</span>
-            <strong>{formatMoney(monthlyPrice)}/мес.</strong>
-            {#if nextChargeDate}<span class="field-caption">Следующее списание · {nextChargeDate}</span>{/if}
-          </div>
+        <div class="billing-summary">
+          <span class="field-label">Стоимость хранения в месяц</span>
+          <strong>{formatMoney(monthlyPrice)}</strong>
+          {#if nextChargeDate}<span class="field-caption">Следующее списание · {nextChargeDate}</span>{/if}
         </div>
 
         <div class="payment-row">
@@ -621,8 +543,7 @@
           <p class="inline-note" role="status" aria-live="polite">{paymentNotice}</p>
         {/if}
 
-        <div class="plan-actions">
-          <button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={openPlanModal}>Изменить тариф</button>
+        <div class="billing-actions">
           <button
             data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}"
             type="button"
@@ -764,53 +685,6 @@
             <button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={backToEditForm}>Изменить номер</button>
           </div>
         {/if}
-      </div>
-      {/snippet}
-    </DialogFrame>
-  {/if}
-
-  {#if planModalOpen}
-    <DialogFrame onDismiss={closePlanModal}>
-      {#snippet children(dialogProps)}
-        <div {...dialogProps}
-        class="modal-card"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="plan-modal-title"
-        tabindex="-1"
-      >
-        <button data-slot="button" class="modal-close {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Закрыть" onclick={closePlanModal}><X aria-hidden="true" /></button>
-        <h2 id="plan-modal-title">Выберите тариф</h2>
-        <div class="plan-list">
-          {#each planOptions as plan}
-            <label class="plan-option" class:selected={selectedPlanId === plan.id}>
-              <input
-                type="radio"
-                name="plan"
-                value={plan.id}
-                checked={selectedPlanId === plan.id}
-                onchange={() => (selectedPlanId = plan.id)}
-              />
-              <span>
-                <strong>{plan.title}</strong>
-                <span class="field-caption">{plan.volume}</span>
-              </span>
-              <strong>{formatMoney(plan.price)}/мес.</strong>
-            </label>
-          {/each}
-        </div>
-        {#if planActionError}
-          <div class="inline-note warning" role="alert">
-            <p>{planActionError}</p>
-            <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={goToReturnFromPlan}>Перейти к возврату вещей</button>
-          </div>
-        {/if}
-        <div class="modal-actions">
-          <button data-slot="button" class="primary-button {buttonVariants()}" type="button" disabled={planBusy} onclick={confirmPlanChange}>
-            {planBusy ? 'Применяем…' : 'Применить тариф'}
-          </button>
-          <button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={closePlanModal}>Отмена</button>
-        </div>
       </div>
       {/snippet}
     </DialogFrame>
@@ -1002,8 +876,7 @@
   .field-list dt { color: var(--soft-content); font-size: var(--type-caption); }
   .field-list dd { margin: 0; font-weight: 700; font-size: var(--type-caption); text-align: right; }
 
-  .plan-summary { margin-top: 1rem; display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-  .plan-summary > div { display: grid; gap: 0.2rem; }
+  .billing-summary { margin-top: 1rem; display: grid; gap: 0.2rem; }
   .field-label { color: var(--soft-content); font-size: var(--type-caption); }
   .field-caption { color: var(--faint-content); font-size: var(--type-caption); }
 
@@ -1016,7 +889,7 @@
   .inline-note { margin-top: 0.6rem; color: var(--soft-content); font-size: var(--type-caption); }
   .inline-note.warning { color: var(--color-error); font-weight: 700; }
 
-  .plan-actions {
+  .billing-actions {
     margin-top: 1.1rem; padding-top: 1.1rem; border-top: var(--border) solid var(--muted-border);
     display: flex; flex-wrap: wrap; gap: 0.75rem;
   }
@@ -1097,17 +970,6 @@
   .otp-actions { margin-top: 0.6rem; display: flex; justify-content: flex-start; }
   .otp-actions .link-button { margin-left: 0; }
 
-  .plan-list { margin-top: 0.9rem; display: grid; gap: 0.6rem; }
-  .plan-option {
-    padding: 0.8rem; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.75rem;
-    border: var(--border) solid var(--soft-border); border-radius: var(--radius-field); cursor: pointer;
-    transition: border-color 180ms ease, background 180ms ease;
-  }
-  .plan-option:hover { border-color: color-mix(in oklab, var(--color-primary) 55%, var(--soft-border)); }
-  .plan-option.selected { border-color: var(--color-primary); background: var(--primary-faint); }
-  .plan-option input { width: 1.1rem; height: 1.1rem; accent-color: var(--color-primary); }
-  .plan-option span { display: grid; gap: 0.15rem; }
-
   @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
 
 
@@ -1115,7 +977,6 @@
   @media (max-width: 640px) {
     .app-header { padding: 0 1rem; }
     .page-shell { width: calc(100% - 2rem); }
-    .plan-summary { grid-template-columns: 1fr; }
     .payment-item { grid-template-columns: 1fr; text-align: left; }
     .field-list dd { text-align: left; }
     .card-row { grid-template-columns: 1fr; }

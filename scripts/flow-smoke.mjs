@@ -46,8 +46,17 @@ try {
   }
   {
     const { page, errors } = await pageFor('profile');
+    await page.getByText('Стоимость хранения в месяц', { exact: true }).waitFor();
+    assert.equal(await page.getByText(/Текущий тариф|Изменить тариф/).count(), 0);
     const footer = page.getByRole('contentinfo');
     await footer.getByRole('link', { name: 'Помощь', exact: true }).click();
+    const faq = await page.getByRole('heading', { name: 'Частые вопросы' }).boundingBox();
+    const [itemTopic, appTopic] = await Promise.all([
+      page.getByRole('button', { name: /Проблема с вещью/ }).boundingBox(),
+      page.getByRole('button', { name: /Проблема с приложением/ }).boundingBox()
+    ]);
+    assert.equal(itemTopic.y, appTopic.y, 'Support topics share a row on desktops');
+    assert.ok(faq.y > appTopic.y + appTopic.height, 'FAQ follows both topics');
     const question = page.locator('summary').filter({ hasText: 'Как вернуть вещи?' });
     await question.focus();
     await page.keyboard.press('Enter');
@@ -83,6 +92,28 @@ try {
   {
     const {page,errors}=await pageFor('intake');
     await page.locator('.service-card').filter({hasText:'Я упакую сам'}).getByRole('button',{name:'Выбрать',exact:true}).click();
+    const individualItems = page.getByRole('region', { name: 'Отдельные предметы' });
+    await individualItems.getByRole('heading', { name: 'Одежда' }).waitFor();
+    await individualItems.getByRole('heading', { name: 'Мебель' }).waitFor();
+    assert.equal(await individualItems.getByRole('heading', { name: /Лыжи/ }).count(), 0);
+    await individualItems.getByRole('button', { name: /Другое — негабарит/ }).click();
+    const oversize = page.getByRole('dialog', { name: 'Негабаритный предмет' });
+    const photo = oversize.getByLabel('Фотография предмета', { exact: true });
+    await oversize.getByLabel('Описание предмета').fill('Кресло размером 90 × 80 см');
+    const addItem = oversize.getByRole('button', { name: 'Добавить предмет' });
+    assert.equal(await addItem.isEnabled(), false);
+    await photo.setInputFiles({ name: 'document.txt', mimeType: 'text/plain', buffer: Buffer.from('text') });
+    await oversize.getByRole('alert').waitFor();
+    await photo.setInputFiles({
+      name: 'chair.png', mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQ1sAAAAASUVORK5CYII=', 'base64')
+    });
+    await oversize.getByText('chair.png', { exact: true }).waitFor();
+    assert.equal(await addItem.isEnabled(), true);
+    await oversize.getByRole('button', { name: 'Закрыть' }).click();
+    await individualItems.getByRole('button', { name: /Другое — негабарит/ }).click();
+    assert.equal(await photo.evaluate(input => input.files.length), 0);
+    await oversize.getByRole('button', { name: 'Закрыть' }).click();
     await page.getByRole('button',{name:/Увеличить количество/}).first().click();
     await page.locator('.sticky-bar .primary-button').click();
     const skip = page.getByRole('button', { name: 'Пропустить', exact: true });

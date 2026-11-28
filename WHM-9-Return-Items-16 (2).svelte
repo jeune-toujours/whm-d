@@ -1599,9 +1599,9 @@
 
   .item-placeholder {
     width: 5.7rem;
-    height: 6.4rem;
+    aspect-ratio: 1;
   }
-  .media-placeholder :global(.product-image) { height: 100%; }
+  .media-placeholder :global(.product-image) { height: 100%; object-fit: cover; }
 
   .unit-copy {
     min-width: 0;
@@ -1848,7 +1848,8 @@
     background: var(--primary-soft);
   }
 
-  .method-media { width: clamp(4rem, 16vw, 7rem); border-radius: var(--radius-field); overflow: hidden; }
+  .method-media { width: clamp(4rem, 16vw, 7rem); aspect-ratio: 16 / 9; border-radius: var(--radius-field); overflow: hidden; }
+  .method-media :global(.product-image) { height: 100%; object-fit: cover; }
 
   .method-icon.large {
     width: 3.6rem;
@@ -2692,7 +2693,6 @@
 
     .item-placeholder {
       width: 5rem;
-      height: 5.9rem;
     }
 
     .detail-button {

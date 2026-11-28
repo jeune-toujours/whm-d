@@ -847,9 +847,9 @@
 
   .item-placeholder {
     width: 5.4rem;
-    height: 6rem;
+    aspect-ratio: 1;
   }
-  .item-placeholder :global(.product-image) { height: 100%; }
+  .item-placeholder :global(.product-image) { height: 100%; object-fit: cover; }
 
   .unit-copy {
     min-width: 0;

@@ -1,13 +1,17 @@
 <script>
-  import { Package } from '@lucide/svelte';
+  import symbol from '../../assets/brand/hivebox-symbol.webp';
+  import fullLogo from '../../assets/brand/hivebox-full.webp';
+  import fullLogoWithBackground from '../../assets/brand/hivebox-full-light-background.webp';
+  let { full = false, dark = false } = $props();
 </script>
 
-<span class="wordmark" translate="no">
-  <span class="mark"><Package size={19} strokeWidth={1.8} aria-hidden="true" /></span>
-  WHM D
-</span>
+{#if full}
+  <img class="full-logo" src={dark ? fullLogoWithBackground : fullLogo} alt="HIVEBOX.PRO" width="1000" height="625" translate="no" />
+{:else}
+  <img class="brand-symbol" src={symbol} alt="WHM D" width="1112" height="874" translate="no" />
+{/if}
 
 <style>
-  .wordmark { display: inline-flex; align-items: center; gap: .55rem; color: var(--brand-ink, var(--ui-foreground)); font: 800 1rem/1 'Open Sans',sans-serif; letter-spacing: -.045em; white-space: nowrap; }
-  .mark { display: grid; place-items: center; width: 1.95rem; height: 1.95rem; border-radius: .58rem; background: var(--ui-primary); color: #252017; }
+  .brand-symbol { display: block; width: 2.85rem; height: auto; flex: none; }
+  .full-logo { display: block; width: min(100%, 15rem); height: auto; border-radius: .85rem; }
 </style>

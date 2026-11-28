@@ -1566,6 +1566,7 @@
   .toggle-control::after { content: ''; position: absolute; top: 0.2rem; left: 0.2rem; width: 1.15rem; height: 1.15rem; border-radius: 999px; background: white; box-shadow: 0 2px 6px rgba(0,0,0,.2); transition: transform 180ms ease; }
   .toggle-row input:checked + .toggle-control { background: var(--color-primary); }
   .toggle-row input:checked + .toggle-control::after { transform: translateX(1.25rem); }
+  .toggle-row input:focus-visible + .toggle-control { outline: 2px solid var(--ui-ring); outline-offset: 3px; }
   .sheet-actions { gap: 0.6rem; margin-top: 1.25rem; }
   .sheet-actions > * { flex: 1; }
 

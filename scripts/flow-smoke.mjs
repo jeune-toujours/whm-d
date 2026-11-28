@@ -19,6 +19,9 @@ try {
     const { page, errors } = await pageFor('signin');
     await page.evaluate(value => localStorage.setItem('whm-theme', value), theme);
     await page.reload();
+    const logo = page.locator('.welcome header').getByRole('img', { name: 'HIVEBOX.PRO' });
+    const logoSource = await logo.getAttribute('src');
+    assert.equal(logoSource.includes('light-background'), theme === 'halloween', 'Welcome logo matches the saved theme');
     await page.getByRole('button', { name: 'Войти', exact: true }).click();
     const phone = page.getByLabel('Номер телефона', { exact: true });
     await phone.focus();
@@ -39,15 +42,52 @@ try {
   {
     const { page, errors } = await pageFor('home');
     await page.getByRole('region', { name: 'Хранение сейчас' }).getByText(/^Следующее списание \d/).waitFor();
+    assert.equal(await page.locator('.item-placeholder .product-image').first().evaluate(img => getComputedStyle(img).objectFit), 'cover');
     await page.getByRole('button', { name: /Сдача.*Курьер в пути.*Детали/ }).click();
     await page.waitForURL('**/#/order');
     assert.deepEqual(errors, []);
     await page.close();
   }
   {
+    const { page, errors } = await pageFor('home');
+    const url = '/api/media/file/portrait.svg';
+    await page.route(`**${url}*`, route => route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="300"><rect width="180" height="300" fill="gold"/></svg>'
+    }));
+    await page.evaluate(url => localStorage.setItem('whm-d-client-preview-v1', JSON.stringify({
+      version: 1,
+      units: [{
+        id: 'PORTRAIT', type: 'item', title: 'Предмет с фото', status: 'stored', monthlyPrice: 690,
+        media: [{ mimeType: 'image/svg+xml', width: 180, height: 300, url }]
+      }],
+      profile: { firstName: 'Тест' }
+    })), url);
+    await page.reload();
+    const tile = page.locator('.item-placeholder img');
+    await tile.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => document.querySelector('.item-placeholder img')?.naturalWidth === 180);
+    assert.ok(await tile.evaluate(img => Math.abs(img.clientWidth - img.clientHeight) <= 1), 'Portrait photo is contained within its square thumbnail');
+    await page.goto(`${base}/#/item/PORTRAIT`);
+    const photo = page.locator('.visual-card img');
+    await page.waitForFunction(() => document.querySelector('.visual-card img')?.naturalHeight === 300);
+    assert.ok(await photo.evaluate(img => Math.abs(img.clientHeight / img.clientWidth - 300 / 180) < 0.01), 'Photo detail uses its intrinsic ratio');
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  {
     const { page, errors } = await pageFor('profile');
+    await page.getByText('Стоимость хранения в месяц', { exact: true }).waitFor();
+    assert.equal(await page.getByText(/Текущий тариф|Изменить тариф/).count(), 0);
     const footer = page.getByRole('contentinfo');
     await footer.getByRole('link', { name: 'Помощь', exact: true }).click();
+    const faq = await page.getByRole('heading', { name: 'Частые вопросы' }).boundingBox();
+    const [itemTopic, appTopic] = await Promise.all([
+      page.getByRole('button', { name: /Проблема с вещью/ }).boundingBox(),
+      page.getByRole('button', { name: /Проблема с приложением/ }).boundingBox()
+    ]);
+    assert.equal(itemTopic.y, appTopic.y, 'Support topics share a row on desktops');
+    assert.ok(faq.y > appTopic.y + appTopic.height, 'FAQ follows both topics');
     const question = page.locator('summary').filter({ hasText: 'Как вернуть вещи?' });
     await question.focus();
     await page.keyboard.press('Enter');
@@ -83,6 +123,28 @@ try {
   {
     const {page,errors}=await pageFor('intake');
     await page.locator('.service-card').filter({hasText:'Я упакую сам'}).getByRole('button',{name:'Выбрать',exact:true}).click();
+    const individualItems = page.getByRole('region', { name: 'Отдельные предметы' });
+    await individualItems.getByRole('heading', { name: 'Одежда' }).waitFor();
+    await individualItems.getByRole('heading', { name: 'Мебель' }).waitFor();
+    assert.equal(await individualItems.getByRole('heading', { name: /Лыжи/ }).count(), 0);
+    await individualItems.getByRole('button', { name: /Другое — негабарит/ }).click();
+    const oversize = page.getByRole('dialog', { name: 'Негабаритный предмет' });
+    const photo = oversize.getByLabel('Фотография предмета', { exact: true });
+    await oversize.getByLabel('Описание предмета').fill('Кресло размером 90 × 80 см');
+    const addItem = oversize.getByRole('button', { name: 'Добавить предмет' });
+    assert.equal(await addItem.isEnabled(), false);
+    await photo.setInputFiles({ name: 'document.txt', mimeType: 'text/plain', buffer: Buffer.from('text') });
+    await oversize.getByRole('alert').waitFor();
+    await photo.setInputFiles({
+      name: 'chair.png', mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQ1sAAAAASUVORK5CYII=', 'base64')
+    });
+    await oversize.getByText('chair.png', { exact: true }).waitFor();
+    assert.equal(await addItem.isEnabled(), true);
+    await oversize.getByRole('button', { name: 'Закрыть' }).click();
+    await individualItems.getByRole('button', { name: /Другое — негабарит/ }).click();
+    assert.equal(await photo.evaluate(input => input.files.length), 0);
+    await oversize.getByRole('button', { name: 'Закрыть' }).click();
     await page.getByRole('button',{name:/Увеличить количество/}).first().click();
     await page.locator('.sticky-bar .primary-button').click();
     const skip = page.getByRole('button', { name: 'Пропустить', exact: true });

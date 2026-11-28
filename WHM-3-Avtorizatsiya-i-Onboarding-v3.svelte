@@ -3,7 +3,7 @@
   import Brand from '$lib/components/Brand.svelte';
   import ProductImage from './src/components/ProductImage.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
-  import { ChevronLeft, Mic, Moon, Sun, Warehouse } from '@lucide/svelte';
+  import { ChevronLeft, Mic, Moon, Sun } from '@lucide/svelte';
   /*
    * WHM-3 — Авторизация и Онбординг
    *
@@ -88,7 +88,6 @@
   } = $props();
 
   let theme = $state('bumblebee');
-  let initialized = $state(false);
   let screen = $state('splash');
   let mode = $state('register');
 
@@ -121,9 +120,7 @@
   let biometricError = $state('');
 
   $effect.pre(() => {
-    if (initialized) return;
     theme = initialTheme;
-    initialized = true;
   });
 
   $effect(() => {
@@ -407,17 +404,16 @@
   <main class="page-shell">
     {#if screen === 'splash'}
       <div class="splash">
-        <Brand />
+        <Brand full dark={isDark} />
         <span class="tagline">Хранение вещей — просто и удобно</span>
         <span class="splash-spinner" aria-hidden="true"></span>
       </div>
 
     {:else if screen === 'welcome'}
       <div class="welcome">
-        <div class="welcome-cover">
-          <Brand />
-          <div class="hero-glyph" aria-hidden="true"><Warehouse aria-hidden="true" /></div>
-        </div>
+        <header class="welcome-cover">
+          <Brand full dark={isDark} />
+        </header>
         <h1>Хранение личных вещей — просто и удобно</h1>
         <div class="welcome-actions">
           <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={startRegister}>Начать хранение</button>
@@ -548,11 +544,13 @@
 
     {:else if screen === 'onboarding'}
       <div class="onboarding-slide">
-        <div class="onboarding-art">
-          <ProductImage slot={onboardingSlides[slideIndex].image} eager />
-        </div>
-        <h1>{onboardingSlides[slideIndex].title}</h1>
-        <p>{onboardingSlides[slideIndex].description}</p>
+        {#key slideIndex}
+          <div class="onboarding-frame">
+            <div class="onboarding-art"><ProductImage slot={onboardingSlides[slideIndex].image} eager /></div>
+            <h1>{onboardingSlides[slideIndex].title}</h1>
+            <p>{onboardingSlides[slideIndex].description}</p>
+          </div>
+        {/key}
 
         <div class="dots" aria-label="Прогресс онбординга">
           {#each onboardingSlides as _, index}
@@ -677,7 +675,7 @@
     background: var(--primary-faint); color: var(--color-base-content);
   }
   .hero-glyph :global(svg) { width: 2.1rem; fill: none; stroke: currentColor; stroke-width: 1.6; }
-  .welcome h1 { margin: 0; font-size: var(--type-h1); font-weight: 810; letter-spacing: -0.02em; text-wrap: balance; }
+  .welcome h1 { margin: 0; font-size: var(--type-h1); line-height: 1.13; font-weight: 810; letter-spacing: -0.02em; text-wrap: balance; }
   .welcome-actions { width: 100%; margin-top: 0.5rem; display: grid; gap: 0.75rem; }
   .legal-links { margin-top: auto; padding-top: 1.5rem; color: var(--faint-content); font-size: var(--type-caption); display: flex; gap: 0.4rem; justify-content: center; flex-wrap: wrap; }
 
@@ -751,8 +749,9 @@
   .otp-actions { margin-top: 1.25rem; display: grid; gap: 0.5rem; justify-items: start; }
 
   .onboarding-slide { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0.9rem; }
+  .onboarding-frame { display: grid; justify-items: center; width: 100%; gap: .85rem; animation: onboarding-enter 270ms cubic-bezier(.2,.7,.25,1) both; }
   .onboarding-art { width: min(100%, 25rem); border-radius: var(--radius-box); overflow: hidden; }
-  .onboarding-slide h1 { margin: 0; font-size: var(--type-h1); font-weight: 800; }
+  .onboarding-slide h1 { margin: 0; font-size: var(--type-h1); line-height: 1.13; font-weight: 800; text-wrap: balance; }
   .onboarding-slide p { margin: 0; max-width: 24rem; color: var(--soft-content); }
 
   .dots { display: flex; gap: 0.4rem; margin-top: 0.5rem; }
@@ -762,10 +761,12 @@
   .onboarding-slide .form-actions { width: 100%; margin-top: 1.5rem; }
 
   @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes onboarding-enter { from { opacity: 0; transform: translateX(.7rem); } to { opacity: 1; transform: translateX(0); } }
 
 
 
   @media (prefers-reduced-motion: reduce) {
+    .onboarding-frame { animation: none; }
     * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
 

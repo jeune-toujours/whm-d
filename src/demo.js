@@ -1,11 +1,5 @@
 const STORAGE_KEY = 'whm-d-client-preview-v1';
 
-export const plans = [
-  { id: 'basic', title: 'Базовый', volume: 'до 4 коробок', limit: 4, price: 990 },
-  { id: 'standard', title: 'Стандарт', volume: 'до 10 коробок', limit: 10, price: 1990 },
-  { id: 'premium', title: 'Премиум', volume: 'до 25 коробок', limit: 25, price: 3490 }
-];
-
 const initialUnits = [
   { id: 'BX-104', type: 'box', title: 'Коробка L', description: 'Зимняя одежда, пледы', storedSince: '12 мая 2026', storedSinceLabel: '12 мая 2026', monthlyPrice: 590, status: 'stored', size: '80 × 60 × 40 см', seal: 'PL-832941', contents: ['Зимняя одежда', 'Пледы', 'Сезонная обувь'] },
   { id: 'BX-118', type: 'box', title: 'Коробка M', description: 'Книги и документы', storedSince: '28 июня 2026', storedSinceLabel: '28 июня 2026', monthlyPrice: 390, status: 'stored', size: '60 × 40 × 40 см', seal: 'PL-844120', contents: ['Книги', 'Документы'] },
@@ -40,7 +34,7 @@ export function createDemo(scenario = 'standard') {
     },
     profile: {
       firstName: 'Анна', lastName: 'Соколова', phone: '+7 999 123-45-67', email: 'anna@example.com',
-      planId: 'standard', monthlyPrice: 1990, nextChargeDate: nextChargeDate(),
+      nextChargeDate: nextChargeDate(),
       paymentMethod: { brand: 'Mastercard', last4: '4242' },
       recentPayments: [
         { id: 'PMT-3312', date: '1 августа 2026', amount: 1990, status: 'paid', hasReceipt: true },
@@ -87,9 +81,11 @@ export function dashboardFrom(demo) {
 }
 
 export function profileFrom(demo) {
+  const stored = demo.units.filter(unit => ['stored', 'reserved', 'picked'].includes(unit.status));
   return {
     ...demo.profile,
-    hasStoredItems: demo.units.some(unit => unit.status === 'stored'),
+    monthlyPrice: stored.reduce((total, unit) => total + unit.monthlyPrice, 0),
+    hasStoredItems: stored.length > 0,
     hasActiveOrders: Boolean(demo.activeOrder && !['completed', 'cancelled'].includes(demo.activeOrder.status))
   };
 }

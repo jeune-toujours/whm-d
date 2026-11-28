@@ -15,10 +15,12 @@ const catalog = [
   { code: 'test-box-l', name: 'Коробка L', monthlyPrice: 1190, itemType: 'box' },
   { code: 'test-box-xl', name: 'Коробка XL', monthlyPrice: 1690, itemType: 'box' },
   { code: 'test-bike', name: 'Велосипед', monthlyPrice: 1490, itemType: 'item' },
-  { code: 'test-ski', name: 'Лыжи', monthlyPrice: 790, itemType: 'item' },
+  { code: 'test-clothing', name: 'Одежда', monthlyPrice: 690, itemType: 'item' },
+  { code: 'test-furniture', name: 'Мебель', monthlyPrice: 1790, itemType: 'item' },
   { code: 'test-suitcase', name: 'Чемодан', monthlyPrice: 890, itemType: 'item' },
   { code: 'test-picture', name: 'Картина', monthlyPrice: 1290, itemType: 'item' },
 ] as const
+await payload.update({ collection: 'tariffs', overrideAccess: true, where: { and: [{ code: { equals: 'test-ski' } }, { active: { equals: true } }] }, data: { active: false } })
 for (const t of catalog) {
   if (!(await payload.count({ collection: 'tariffs', overrideAccess: true, where: { code: { equals: t.code } } })).totalDocs) await payload.create({ collection: 'tariffs', overrideAccess: true, data: { ...t, kind: 'storage', testOnly: true, active: true, itemLimit: 1, rules: 'Тестовые данные staging. Коммерческий тариф не утверждён.' } })
 }
@@ -43,6 +45,6 @@ const fixtures = [
 for (const [index, item] of fixtures.entries()) {
   if (!(await payload.count({ collection: 'storage-items', overrideAccess: true, where: { internalID: { equals: item.internalID } } })).totalDocs) await payload.create({ collection: 'storage-items', overrideAccess: true, context: { workflow: true }, data: { ...item, owner: client.id, status: 'stored', cell: cells[index].id, barcode: `TEST-ITEM-${index + 1}`, seal: item.type === 'box' ? `TEST-SEAL-${index + 1}` : undefined, startedAt: new Date().toISOString() } })
 }
-console.log('Staging fixtures ready: test client, 11 tariffs, 8 cells, 3 sample items. Existing data preserved.')
+console.log('Staging fixtures ready: test client, storage catalogue, 8 cells, 3 sample items.')
 await payload.destroy()
 process.exit(0)

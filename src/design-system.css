@@ -158,13 +158,10 @@
   }
   .auth-page .welcome { align-items: stretch; text-align: left; gap: 1.25rem; }
   .auth-page .welcome-cover {
-    display: flex; align-items: start; justify-content: space-between;
-    min-height: 8.5rem; padding: 1.25rem; overflow: hidden; border-radius: .85rem;
-    background: #282720 url('/honeycomb.svg') right top no-repeat;
+    display: grid; place-items: center;
+    padding: .8rem; overflow: hidden; border-radius: .85rem;
+    background: var(--ui-muted);
   }
-  .welcome-cover { --brand-ink: #f6f4eb; }
-  .auth-page .welcome-cover .hero-glyph { align-self: end; color: #e8ce85; background: transparent; }
-  .auth-page .welcome-cover .hero-glyph svg { width: 3.25rem; height: 3.25rem; stroke-width: 1.25; }
   .auth-page .legal-links { padding: 0; margin: 0; }
   .whm-app .dashboard-shell .greeting { color: var(--ui-muted-foreground); margin: 0 0 .3rem; font-size: .9rem; }
   .client-layout { min-height: 100dvh; display: flex; flex-direction: column; background: var(--ui-background); }
@@ -186,7 +183,7 @@
   .client-layout :is(.profile-shell, .support-shell) { padding-block-start: clamp(1.25rem, 3vw, 2.25rem); }
   .client-layout :is(.profile-shell, .support-shell) .page-heading { margin-block-start: 0; }
   .client-layout :is(.profile-shell, .support-shell) h1 { font-size: clamp(1.85rem, 3.4vw, 2.65rem); }
-  .client-layout .support-grid { display: grid; gap: 1rem; align-items: start; margin-block-start: 1.35rem; }
+  .client-layout .support-grid { display: grid; gap: 1.5rem; align-items: start; margin-block-start: 1.35rem; }
   .client-layout .support-grid .type-grid { margin: 0; }
   .client-layout .support-grid .type-card { min-width: 0; }
   .client-layout .brand:where(a) { color: inherit; text-decoration: none; }
@@ -194,7 +191,6 @@
   .client-layout .unit-grid > .unit-card:focus-within { content-visibility: visible; }
   .client-layout .profile-shell .field-list dd { overflow-wrap: anywhere; }
   @media (min-width: 56rem) {
-    .client-layout .support-grid { grid-template-columns: 1.1fr 1fr; }
     .client-layout .profile-shell {
       display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
       gap: 1rem; align-items: start;
@@ -223,7 +219,7 @@
   .dashboard-shell .unit-actions { background: var(--ui-card); gap: 1.25rem; }
   .dashboard-shell .unit-status { color: var(--ui-muted-foreground); display: flex; align-items: center; gap: .4rem; }
   .dashboard-shell .unit-status::before { content: ''; width: .45rem; height: .45rem; border-radius: 50%; background: var(--ui-primary); border: 1px solid var(--ui-ring); }
-  .dashboard-shell .item-placeholder { border: 1px dashed var(--ui-line); background: var(--ui-muted); color: var(--ui-muted-foreground); }
+  .dashboard-shell .item-placeholder { border: 1px solid var(--ui-line); background: var(--ui-muted); }
   .whm-app .danger-link { color: var(--ui-danger); }
   .page :is(.eyebrow, .intro, .details span, .note) { color: var(--ui-muted-foreground); }
   .page .amount small { color: var(--ui-success); }
@@ -235,6 +231,11 @@
   .whm-app .service-card .card-link-button { text-decoration: none; }
   .whm-app .progress-dots span { border-radius: 2px; width: clamp(.8rem, 3vw, 1.65rem); height: .26rem; }
   .whm-app .progress-dots span:is(.active,.complete) { background-color: var(--ui-primary); }
+  .whm-app[data-theme="halloween"] :is(.option-card:not(.selected) .toggle, .toggle-row input:not(:checked) + .toggle-control) {
+    background: #59564e;
+    box-shadow: inset 0 0 0 1px #858176;
+  }
+  .whm-app[data-theme="halloween"] :is(.toggle > span, .toggle-control::after) { background: #f5f2eb; }
   :is(.price, .amount, .stat, .summary-value, .progress-label) { font-variant-numeric: tabular-nums; }
   :is(.hero-panel, .current-card, .preview .hero) {
     background-image: url("/honeycomb.svg");

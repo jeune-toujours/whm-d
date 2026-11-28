@@ -21,5 +21,5 @@ export function itemImageSlot(item, dark = false) {
 }
 
 export function itemPhoto(item) {
-  return item.media?.find(file => typeof file.url === 'string' && file.mimeType?.startsWith('image/'))?.url;
+  return item.media?.find(file => typeof file.url === 'string' && file.mimeType?.startsWith('image/'));
 }

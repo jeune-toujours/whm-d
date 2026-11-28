@@ -38,6 +38,13 @@ try {
   await page.setViewportSize({width:1280,height:900});
   await page.goto(`${base}/#/intake`);
   await page.locator('.service-card').filter({hasText:'Я упакую сам'}).getByRole('button',{name:'Выбрать',exact:true}).click();
+  const individualItems = page.getByRole('region', { name: 'Отдельные предметы' });
+  for (const [name, price] of [['Одежда', '690'], ['Мебель', '1 790']]) {
+    const item = individualItems.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) });
+    await item.waitFor();
+    assert.ok((await item.textContent()).replace(/\s/g, ' ').includes(`${price} ₽ / мес.`), `Catalog price for ${name}`);
+  }
+  assert.equal(await individualItems.getByRole('heading', { name: /Лыжи/ }).count(), 0);
   await capture('intake-items-desktop');
   await page.getByRole('button',{name:/Увеличить количество/}).first().click();
   await page.reload();

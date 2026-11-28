@@ -19,7 +19,7 @@
   import Payments from './screens/Payments.svelte';
   import Preview from './screens/Preview.svelte';
   import InfoScreen from './screens/InfoScreen.svelte';
-  import { createDemo, dashboardFrom, loadDemo, orderFromIntake, orderFromReturn, plans, profileFrom, saveDemo } from './demo.js';
+  import { createDemo, dashboardFrom, loadDemo, orderFromIntake, orderFromReturn, profileFrom, saveDemo } from './demo.js';
 
   const currentRoute = () => {
     try { return decodeURIComponent(location.hash.replace(/^#\/?/, '')) || 'home'; }
@@ -106,13 +106,6 @@
   }
 
   function updateProfile(data) { updateDemo({ ...demo, profile: { ...demo.profile, ...data } }); return { ok: true }; }
-  function changePlan(planId) {
-    const plan = plans.find(entry => entry.id === planId);
-    if (!plan) return { ok: false, message: 'Тариф не найден.' };
-    if (demo.units.length > plan.limit) return { ok: false, message: `Сначала верните вещи: лимит тарифа — ${plan.limit}.` };
-    updateProfile({ planId, monthlyPrice: plan.price });
-    return { ok: true, plan };
-  }
   function changePaymentMethod() {
     const paymentMethod = { brand: 'Демо-карта', last4: '1111' };
     updateProfile({ paymentMethod });
@@ -170,9 +163,9 @@
   {:else if root === 'support'}
     <Support initialTheme={theme} initialType={route === 'support' ? supportType : null} initialContext={route === 'support' ? supportContext : null} onBack={() => navigate(supportBackRoute)} loadQuestions={() => initialFaq} onLoadContextOptions={contextOptions} onSubmitIncident={(payload) => addTicket('incident', payload)} onSubmitTechnical={(payload) => addTicket('technical', payload)} onLoadTickets={() => demo.tickets} onReplyTicket={replyTicket} onOpenRelatedOrder={() => navigate('history')} onGoHome={() => navigate('home')} />
   {:else if root === 'profile'}
-    <Profile initialTheme={theme} onLoadProfile={() => profileFrom(demo)} onSaveProfile={updateProfile} onRequestPhoneChange={() => ({ ok: true })} onConfirmPhoneChange={(code) => code === '0000' ? { ok: false, message: 'Неверный код' } : { ok: true }} onChangePaymentMethod={changePaymentMethod} onChangePlan={changePlan} onPauseSubscription={pauseSubscription} onOpenSubscription={() => navigate('subscription')} onOpenAllPayments={() => navigate('payments')} onOpenReceipt={() => openInfo('Чек', 'Фискальный чек недоступен в демо-контуре. Реальные платежи не проводятся.', 'profile')} onOpenSupport={() => openSupport()} onOpenTerms={() => openInfo('Публичная оферта', 'Текст оферты ещё не утверждён. В демо-контуре не заключаются договоры и не проводятся платежи.', 'profile')} onOpenPrivacy={() => openInfo('Политика конфиденциальности', 'Текст политики ещё не утверждён. Демо-контур не отправляет введённые данные на сервер.', 'profile')} onGoToReturn={() => openReturn()} onGoBack={() => navigate('home')} onLogout={() => navigate('signin')} onDeleteAccount={() => ({ ok: false, message: 'Удаление аккаунта недоступно без серверной части.' })} />
+    <Profile initialTheme={theme} onLoadProfile={() => profileFrom(demo)} onSaveProfile={updateProfile} onRequestPhoneChange={() => ({ ok: true })} onConfirmPhoneChange={(code) => code === '0000' ? { ok: false, message: 'Неверный код' } : { ok: true }} onChangePaymentMethod={changePaymentMethod} onPauseSubscription={pauseSubscription} onOpenSubscription={() => navigate('subscription')} onOpenAllPayments={() => navigate('payments')} onOpenReceipt={() => openInfo('Чек', 'Фискальный чек недоступен в демо-контуре. Реальные платежи не проводятся.', 'profile')} onOpenSupport={() => openSupport()} onOpenTerms={() => openInfo('Публичная оферта', 'Текст оферты ещё не утверждён. В демо-контуре не заключаются договоры и не проводятся платежи.', 'profile')} onOpenPrivacy={() => openInfo('Политика конфиденциальности', 'Текст политики ещё не утверждён. Демо-контур не отправляет введённые данные на сервер.', 'profile')} onGoToReturn={() => openReturn()} onGoBack={() => navigate('home')} onLogout={() => navigate('signin')} onDeleteAccount={() => ({ ok: false, message: 'Удаление аккаунта недоступно без серверной части.' })} />
   {:else if root === 'subscription'}
-    <Subscription profile={profileFrom(demo)} unitCount={demo.units.length} hasActiveOrder={Boolean(demo.activeOrder && !['completed', 'cancelled'].includes(demo.activeOrder.status))} initialTheme={theme} onBack={() => navigate('profile')} onChangePlan={changePlan} onPause={pauseSubscription} onReturn={() => openReturn()} onOpenPayments={() => navigate('payments')} />
+    <Subscription profile={profileFrom(demo)} unitCount={demo.units.length} hasActiveOrder={Boolean(demo.activeOrder && !['completed', 'cancelled'].includes(demo.activeOrder.status))} initialTheme={theme} onBack={() => navigate('profile')} onPause={pauseSubscription} onOpenPayments={() => navigate('payments')} />
   {:else if root === 'payments'}
     <Payments payments={demo.profile.recentPayments} initialTheme={theme} onBack={() => navigate('profile')} onReceipt={() => openInfo('Чек', 'Фискальный чек недоступен в демо-контуре. Реальные платежи не проводятся.', 'payments')} />
   {:else if root === 'info'}

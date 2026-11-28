@@ -21,10 +21,9 @@
   import InfoScreen from './screens/InfoScreen.svelte';
   import { createDemo, dashboardFrom, loadDemo, orderFromIntake, orderFromReturn, plans, profileFrom, saveDemo } from './demo.js';
 
-  const validRoots = new Set(['preview', 'signin', 'home', 'item', 'order', 'intake', 'return', 'history', 'support', 'profile', 'subscription', 'payments', 'info']);
   const currentRoute = () => {
-    const path = decodeURIComponent(location.hash.replace(/^#\/?/, '')) || 'home';
-    return validRoots.has(path.split('/')[0]) ? path : 'home';
+    try { return decodeURIComponent(location.hash.replace(/^#\/?/, '')) || 'home'; }
+    catch { return 'not-found'; }
   };
 
   let route = $state(currentRoute());

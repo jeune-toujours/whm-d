@@ -1,29 +1,39 @@
 import type { TaskConfig } from 'payload'
+import { transaction } from './http'
 import { digest, otpCode, stagingCode } from './otp'
 import { simulationsEnabled } from './simulations'
+import { otpSmsProvider, sendOtpSms } from './sms'
 
 export const sendOTP: TaskConfig<'send-otp'> = {
   slug: 'send-otp', retries: 2,
   inputSchema: [{ name: 'challengeID', type: 'text', required: true }, { name: 'phone', type: 'text', required: true }],
   outputSchema: [{ name: 'sent', type: 'checkbox', required: true }],
   handler: async ({ input, req }) => {
-    const challenge = await req.payload.findByID({ collection: 'otp-challenges', id: input.challengeID, req, overrideAccess: true })
-    if (challenge.consumed || new Date(challenge.expiresAt).getTime() <= Date.now()) return { output: { sent: false } }
-    const code = stagingCode(input.phone) || otpCode(challenge.id)
-    if (digest(`${challenge.id}:${code}`) !== challenge.hash) throw new Error('OTP configuration changed')
-    if (simulationsEnabled()) {
-      const key = `sms:${challenge.id}`
-      const seen = await req.payload.find({ collection: 'integration-events', req, overrideAccess: true, limit: 1, where: { key: { equals: key } } })
-      if (!seen.totalDocs) await req.payload.create({ collection: 'integration-events', req, overrideAccess: true, data: { key, provider: 'simulation-sms', status: 'completed', entityID: challenge.id } })
-      return { output: { sent: true } }
-    }
-    // Code is derived in the worker. Neither queue payload nor challenge stores plaintext OTP.
-    const response = await fetch('https://sms.ru/sms/send', { method: 'POST', body: new URLSearchParams({ api_id: process.env.SMS_RU_API_ID!, to: input.phone.replace(/\D/g, ''), msg: `Код входа WHM: ${code}`, json: '1' }), signal: AbortSignal.timeout(10_000) })
-    if (!response.ok) throw new Error(`SMS provider HTTP ${response.status}`)
-    const result = await response.json()
-    const delivery = Object.values(result.sms || {}) as { status_code: number }[]
-    if (result.status_code !== 100 || delivery.length !== 1 || delivery[0].status_code !== 100) throw new Error('SMS provider refused delivery')
-    return { output: { sent: true } }
+    const provider = otpSmsProvider(input.phone)
+    if (!provider) throw new Error('SMS_NOT_CONFIGURED')
+    const key = `sms:${input.challengeID}`
+    const attempt = await transaction(req, [key], async () => {
+      const seen = (await req.payload.find({ collection: 'integration-events', req, overrideAccess: true, limit: 1, where: { key: { equals: key } } })).docs[0]
+      if (seen) return { sent: seen.status === 'completed' }
+
+      const challenge = await req.payload.findByID({ collection: 'otp-challenges', id: input.challengeID, req, overrideAccess: true })
+      const expiresAt = Date.parse(challenge.expiresAt)
+      if (challenge.consumed || challenge.attempts >= 3 || expiresAt <= Date.now()) return { sent: false }
+      const code = stagingCode(input.phone) || otpCode(challenge.id, input.phone)
+      if (digest(`${challenge.id}:${code}`) !== challenge.hash) throw new Error('OTP configuration changed')
+      const simulated = provider.name === 'simulation-sms'
+      const event = await req.payload.create({
+        collection: 'integration-events', req, overrideAccess: true,
+        data: { key, provider: provider.name, status: simulated ? 'completed' : 'pending', entityID: challenge.id },
+      })
+      return simulated ? { sent: true } : { eventID: event.id, code, expiresAt }
+    })
+    if ('sent' in attempt || provider.name === 'simulation-sms') return { output: { sent: attempt.sent ?? false } }
+
+    // The reservation is committed before sending. A retry cannot resend an SMS whose receipt is uncertain.
+    const result = await sendOtpSms(provider, input.phone, attempt.code, attempt.expiresAt)
+    await req.payload.update({ collection: 'integration-events', id: attempt.eventID, req, overrideAccess: true, data: result })
+    return { output: { sent: result.status === 'completed' } }
   },
 }
 

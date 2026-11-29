@@ -238,5 +238,27 @@ test('persistent intake, payments, media, four warehouse stages, ownership, capa
     assert.equal(secondPage.status,200);assert.equal(secondPage.data.orders.length,1)
     assert.equal(new Set([...firstPage.data.orders,...secondPage.data.orders].map((r:any)=>r.id)).size,21,'History cursor neither skips nor duplicates records')
     assert.equal((await request(`/v1/history?search=${historyMarker}&cursor=${firstPage.data.nextCursor}&type=return`,c)).status,400,'Cursor cannot be reused with another filter')
+
+    const bulk = '/v1/warehouse/archive-items', reason = 'Тестовая массовая архивация'
+    const created = await Promise.all(['bulk-a', 'bulk-b'].map(key => request('/v1/intake', c, orderData, `${suffix}-${key}`)))
+    assert.deepEqual(created.map(result => result.status), [200, 200])
+    const [first, second] = created.map(result => result.data.order)
+    const firstTargets = first.items.map((item: { id: string }) => ({ orderID: first.id, itemID: item.id }))
+    const secondTarget = { orderID: second.id, itemID: second.items[0].id }
+    const targets = [...firstTargets, secondTarget]
+    assert.equal((await request(bulk, c, { items: targets, reason })).status, 403)
+    assert.equal((await request(bulk, w, { items: [secondTarget, secondTarget], reason })).status, 400)
+    assert.equal((await request(bulk, w, { items: [firstTargets[0], { orderID: partial.id, itemID: partial.items[0].id }], reason })).status, 409)
+    assert.equal((await payload.findByID({ collection: 'storage-items', id: firstTargets[0].itemID, overrideAccess: true })).status, 'expected', 'A stale position rolls back the entire batch')
+    const repeatedBulk = await Promise.all([request(bulk, w, { items: targets, reason }), request(bulk, w, { items: targets, reason })])
+    assert.deepEqual(repeatedBulk.map(result => result.status), [200, 200])
+    assert.deepEqual(repeatedBulk.map(result => result.data.archivedCount).sort(), [0, 3], 'Overlapping requests archive each item only once')
+    for (const { itemID } of targets) {
+      const item = await payload.findByID({ collection: 'storage-items', id: itemID, overrideAccess: true })
+      assert.equal(item.status, 'archived')
+      assert.equal(item.archiveReason, reason)
+    }
+    assert.equal((await request('/v1/orders/' + first.id, c)).data.order.backendStatus, 'cancelled')
+    assert.equal((await request('/v1/orders/' + second.id, c)).data.order.backendStatus, 'created')
   } finally { await payload.destroy() }
 })

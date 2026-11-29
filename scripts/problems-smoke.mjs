@@ -4,6 +4,7 @@ import { expect } from '@playwright/test';
 export async function verifyProblemsFlow({ panel, page, backend, base, order, image }) {
   const item = order.items[0], description = `Повреждение коробки при поступлении · ${Date.now()}`;
   await panel.goto(`${backend}/admin/warehouse/receive`);
+  await panel.getByRole('button',{name:'Карточки',exact:true}).click();
   const intake = panel.locator('.whm-order').filter({ hasText:order.number });
   await intake.getByRole('link',{name:'Зафиксировать повреждение при поступлении'}).first().click();
   const contextResponse = await panel.request.get(`${backend}/api/v1/problems/context?orderID=${order.id}`,{headers:{Origin:backend}});

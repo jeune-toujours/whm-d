@@ -5,38 +5,53 @@ import { Archive } from 'lucide-react'
 import { Button } from './ui/Button'
 import { api } from './warehouse-api'
 
+type Item = { id: string; title: string; internalID: string }
+export type IntakeSelection = { orderID: string; item: Item }
+
 type Props = {
-  orderID: string
-  item: { id: string; title: string; internalID: string }
+  items: IntakeSelection[]
+  bulk?: boolean
   busy: boolean
-  refresh: () => Promise<void>
+  refresh: (archivedCount: number) => Promise<void>
 }
 
-export function ArchiveIntakeItem({ orderID, item, busy, refresh }: Props) {
+export function ArchiveIntakeItem({ orderID, item, busy, refresh }: IntakeSelection & { busy: boolean; refresh: () => Promise<void> }) {
+  return <ArchiveIntakeAction items={[{ orderID, item }]} busy={busy} refresh={refresh} />
+}
+
+export function ArchiveIntakeAction({ items, bulk = false, busy, refresh }: Props) {
   const title = useId()
   const modal = useRef<HTMLDialogElement>(null)
   const submitting = useRef(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [targets, setTargets] = useState<IntakeSelection[]>([])
 
   return <>
-    <Button disabled={busy} onClick={() => { setError(''); modal.current?.showModal() }}>
-      <Archive size={17} aria-hidden="true" /> В архив
+    <Button disabled={busy || !items.length} onClick={() => {
+      setTargets(items)
+      setError('')
+      modal.current?.querySelector('form')?.reset()
+      modal.current?.showModal()
+    }}>
+      <Archive size={17} aria-hidden="true" /> {bulk ? 'В архив выбранные' : 'В архив'}
     </Button>
     <dialog ref={modal} className="whm-archive-dialog" aria-labelledby={title}
       onCancel={event => { if (submitting.current) event.preventDefault() }}>
       <form onSubmit={async event => {
         event.preventDefault()
-        if (submitting.current) return
+        if (submitting.current || !targets.length) return
         const reason = String(new FormData(event.currentTarget).get('reason') || '').trim()
         if (!reason) { setError('Укажите причину архивации.'); return }
         submitting.current = true
         setSaving(true)
         setError('')
         try {
-          await api(`/v1/warehouse/orders/${orderID}/archive-item`, { itemID: item.id, reason })
+          const result = bulk
+            ? await api('/v1/warehouse/archive-items', { items: targets.map(({ orderID, item }) => ({ orderID, itemID: item.id })), reason })
+            : await api(`/v1/warehouse/orders/${targets[0].orderID}/archive-item`, { itemID: targets[0].item.id, reason })
           modal.current?.close()
-          await refresh()
+          await refresh(result.archivedCount ?? 1)
         } catch (failure) {
           setError((failure as Error).message)
         } finally {
@@ -44,11 +59,17 @@ export function ArchiveIntakeItem({ orderID, item, busy, refresh }: Props) {
           setSaving(false)
         }
       }}>
-        <h2 id={title}>Отправить вещь в архив?</h2>
-        <p><strong>{item.title}</strong> · <span translate="no">{item.internalID}</span></p>
-        <p>Склад перестанет ждать эту вещь. Если в заявке не останется вещей для приёмки или размещения, заявка закроется.</p>
+        <h2 id={title}>{bulk ? 'Отправить выбранные вещи в архив?' : 'Отправить вещь в архив?'}</h2>
+        {bulk ? <>
+          <p>Выбрано позиций: <strong>{targets.length}</strong></p>
+          <ul className="whm-archive-targets">{targets.map(({ item }) => <li key={item.id}>{item.title} · <span translate="no">{item.internalID}</span></li>)}</ul>
+          <p>Причина сохранится у каждой выбранной позиции. Заявки без принятых и ожидаемых вещей закроются.</p>
+        </> : targets[0] && <>
+          <p><strong>{targets[0].item.title}</strong> · <span translate="no">{targets[0].item.internalID}</span></p>
+          <p>Склад перестанет ждать эту вещь. Если в заявке не останется вещей для приёмки или размещения, заявка закроется.</p>
+        </>}
         <label>Причина архивации
-          <textarea name="reason" required maxLength={500} placeholder="Например, клиент не привёз вещь…" />
+          <textarea name="reason" required readOnly={saving} maxLength={500} placeholder="Например, клиент не привёз вещь…" />
         </label>
         {error && <p className="whm-error" role="alert">{error}</p>}
         <div className="whm-toolbar-actions">

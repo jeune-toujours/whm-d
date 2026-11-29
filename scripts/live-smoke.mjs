@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chromium } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { installTestCamera, scanBarcode, verifyCameraLifecycle } from './camera-smoke.mjs';
@@ -80,6 +80,7 @@ try {
   const panel = await staff.newPage(); panel.setDefaultTimeout(20000); panel.on('pageerror', e => errors.push(e.message)); await installTestCamera(panel);
   await verifyProblemsFlow({panel,page,backend,base,order,image});
   await panel.goto(`${backend}/admin/warehouse/receive`);
+  await panel.getByRole('button',{name:`Открыть ${order.items[0].internalID}`,exact:true}).click();
   const intake = panel.locator('.whm-order').filter({ hasText:order.number });
   await verifyCameraLifecycle(panel,intake);
   const barcode = `SCAN-${Date.now()}`; await scanBarcode(panel,intake,'Скан вещи',barcode);
@@ -90,6 +91,7 @@ try {
   await sealInput.setInputFiles({...image,name:'seal-verification.png'});
   await intake.getByLabel('Фото или видео',{ exact:true }).setInputFiles(image); await intake.getByRole('button',{ name:'Принять',exact:true }).click(); await intake.waitFor({ state:'detached' });
   await panel.goto(`${backend}/admin/warehouse/place`);
+  await panel.getByRole('button',{name:`Открыть ${order.items[0].internalID}`,exact:true}).click();
   const place = panel.locator('.whm-order').filter({ hasText:order.number }); await scanBarcode(panel,place,'Скан вещи',barcode);
   await place.getByRole('link',{name:'Открыть фото пломбы',exact:true}).waitFor();
   const option = place.getByLabel('Ячейка',{ exact:true }).locator('option').filter({ hasText:'TEST-CELL-' }).first(), value = await option.getAttribute('value'), label = await option.textContent(), cellBarcode = label.match(/TEST-CELL-[A-Z]-\d+/)?.[0]; assert.ok(value && cellBarcode);
@@ -127,6 +129,7 @@ try {
   await page.waitForURL('**/#/order/*');
   const returnID = page.url().split('/order/')[1], back = (await (await page.request.get(`${backend}/api/v1/orders/${returnID}`, { headers:{ Origin:base, 'X-WHM-Client':'1' } })).json()).order;
   await panel.goto(`${backend}/admin/warehouse/pick`);
+  await panel.getByRole('button',{name:`Открыть ${order.items[0].internalID}`,exact:true}).click();
   const pick = panel.locator('.whm-order').filter({ hasText:back.number }); await scanBarcode(panel,pick,'Скан вещи',barcode); await pick.getByRole('button',{ name:'Подобрать',exact:true }).click(); await pick.waitFor({ state:'detached' });
   await panel.goto(`${backend}/admin/warehouse/return`);
   const handover = panel.locator('.whm-order').filter({ hasText:back.number }); await handover.getByLabel('Фото или видео выдачи').setInputFiles(image);
@@ -147,6 +150,32 @@ try {
   await page.unrouteAll({behavior:'wait'});
   console.log('History: filtered return → related intake, delayed detail response and browser Back/Forward passed.');
   await page.goto(`${base}/#/payments`); await page.getByText('Оплачено',{ exact:true }).first().waitFor();
+  const clientHeaders = { Origin:base,'X-WHM-Client':'1' };
+  const dashboard = await (await page.request.get(`${backend}/api/v1/dashboard`, {headers:clientHeaders})).json();
+  const tariffID = dashboard.tariffs.find(tariff => tariff.kind === 'storage' && tariff.itemType === 'box').id;
+  const bulkFixture = await page.request.post(`${backend}/api/v1/intake`, {
+    headers:{...clientHeaders,'Idempotency-Key':crypto.randomUUID()},
+    data:{service:'self',fulfillment:'pickup',consent:true,items:[{tariffID,quantity:2}]},
+  });
+  assert.equal(bulkFixture.status(),200);
+  const bulkOrder = (await bulkFixture.json()).order;
+  await panel.goto(`${backend}/admin/warehouse/receive`);
+  const queue = panel.getByRole('table',{name:'Позиции складской очереди'});
+  await panel.getByLabel('Поиск по очереди').fill(bulkOrder.number);
+  await expect(queue.getByRole('row')).toHaveCount(3);
+  await panel.setViewportSize({width:320,height:780});
+  assert.ok(await panel.evaluate(()=>document.documentElement.scrollWidth<=320),'Queue scrolls inside the table at mobile widths');
+  await queue.getByRole('checkbox',{name:'Выбрать видимые позиции'}).check();
+  await expect(panel.getByText('Выбрано: 2 из 50',{exact:true})).toBeVisible();
+  await panel.getByRole('button',{name:'В архив выбранные'}).click();
+  const archive = panel.getByRole('dialog',{name:'Отправить выбранные вещи в архив?'});
+  await archive.getByLabel('Причина архивации').fill('Тестовая массовая архивация');
+  await archive.getByRole('button',{name:'Подтвердить архивацию'}).click();
+  await expect(panel.getByText('Отправлено в архив: 2',{exact:true})).toBeVisible();
+  await expect(queue).toHaveCount(0);
+  const archivedOrder = (await (await page.request.get(`${backend}/api/v1/orders/${bulkOrder.id}`,{headers:clientHeaders})).json()).order;
+  assert.equal(archivedOrder.backendStatus,'cancelled');
+  assert.ok(archivedOrder.items.every(item=>item.itemStatus==='archived'));
   await page.setViewportSize({ width:390,height:844 });
   for (const route of ['home','intake','return','history','profile','subscription','payments']) { await page.goto(`${base}/#/${route}`); await page.locator('h1').first().waitFor(); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390), `Mobile width: ${route}`); }
   const clientLogout = await page.request.post(`${backend}/api/auth/logout`, { data:{}, headers:{Origin:base} }); assert.equal(clientLogout.status(),200);

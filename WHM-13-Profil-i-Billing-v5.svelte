@@ -907,7 +907,7 @@
   .payment-list { margin-top: 0.9rem; display: grid; gap: 0.6rem; }
   .payment-item {
     display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 0.75rem;
-    padding: 0.6rem 0.7rem; border-radius: var(--radius-field); background: var(--color-base-200);
+    padding: 0.6rem 0.7rem; border-radius: var(--radius-field); background: var(--ui-muted);
     font-size: var(--type-caption);
   }
   .payment-amount { font-weight: 700; }

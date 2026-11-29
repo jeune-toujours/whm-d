@@ -162,7 +162,6 @@
     padding: .8rem; overflow: hidden; border-radius: .85rem;
     background: var(--ui-muted);
   }
-  .auth-page .legal-links { padding: 0; margin: 0; }
   .whm-app .dashboard-shell .greeting { color: var(--ui-muted-foreground); margin: 0 0 .3rem; font-size: .9rem; }
   .client-layout { min-height: 100dvh; display: flex; flex-direction: column; background: var(--ui-background); }
   .client-layout > :is(.whm-app, .live-page, .detail-page, .subscription-page, .page, .info, .preview) { flex: 1; min-height: 0; }
@@ -187,6 +186,8 @@
   .client-layout .support-grid .type-grid { margin: 0; }
   .client-layout .support-grid .type-card { min-width: 0; }
   .client-layout .brand:where(a) { color: inherit; text-decoration: none; }
+  html:has(.bottom-nav) { scroll-padding-block-end: calc(5.35rem + env(safe-area-inset-bottom)); }
+  .client-layout:has(.bottom-nav) .app-footer { padding-block-end: calc(5.35rem + env(safe-area-inset-bottom)); }
   .client-layout .unit-grid > .unit-card { content-visibility: auto; contain-intrinsic-block-size: auto 155px; }
   .client-layout .unit-grid > .unit-card:focus-within { content-visibility: visible; }
   .client-layout .profile-shell .field-list dd { overflow-wrap: anywhere; }

@@ -41,7 +41,7 @@ export default buildConfig({
     enabled: Boolean(process.env.S3_BUCKET), alwaysInsertFields: true, bucket: process.env.S3_BUCKET || 'build-placeholder', acl: 'private',
     collections: {
       media: { prefix: process.env.S3_PREFIX || 'whm', signedDownloads: { expiresIn: 300 } },
-      'product-images': { prefix: `${process.env.S3_PREFIX || 'whm'}/product-images`, signedDownloads: { expiresIn: 300 } },
+      'product-images': { prefix: `${process.env.S3_PREFIX || 'whm'}/product-images`, signedDownloads: false },
     },
     config: { endpoint: process.env.S3_ENDPOINT, region: process.env.S3_REGION, forcePathStyle: true, credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID || '', secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '' } },
   })],

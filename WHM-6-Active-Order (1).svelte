@@ -692,7 +692,8 @@
   .modal .error { color: var(--error); font-weight: 700; }
   .modal-actions { display: grid; gap: .7rem; margin-top: 1.15rem; }
   .danger-fill, .stay { min-height: 3rem; border-radius: .7rem; font-weight: 800; cursor: pointer; }
-  .danger-fill { border: 0; background: var(--error); color: white; }
+  .danger-fill { border: 0; background: #a72e29; color: #fff; }
+  .danger-fill:hover:not(:disabled) { background: #8b231f; }
   .stay { border: 0; background: transparent; color: var(--ink); }
 
 

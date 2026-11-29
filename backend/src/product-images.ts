@@ -15,7 +15,13 @@ export const productImages: CollectionConfig = {
   },
   access: { create: office, read: () => true, update: office, delete: never },
   lockDocuments: false,
-  upload: { bulkUpload: false, crop: false, focalPoint: false, pasteURL: false, mimeTypes: ['image/webp', 'image/avif', 'image/jpeg', 'image/png'] },
+  upload: {
+    bulkUpload: false, crop: false, focalPoint: false, pasteURL: false, mimeTypes: ['image/webp', 'image/avif', 'image/jpeg', 'image/png'],
+    modifyResponseHeaders: ({ headers }) => {
+      headers.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=86400')
+      return headers
+    },
+  },
   hooks: { afterChange: [audit] },
   fields: [
     {

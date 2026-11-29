@@ -1,28 +1,45 @@
 <script>
-  import Brand from '$lib/components/Brand.svelte';
-  let { current } = $props();
-  const pages = [['home', 'Мои вещи'], ['history', 'История заказов'], ['support', 'Помощь'], ['profile', 'Профиль']];
+  import { documents } from '../documents.js';
 </script>
 
 <footer class="app-footer">
   <div class="footer-inner">
-    <a href="#/home" class="footer-brand" aria-label="WHM D — Мои вещи"><Brand /></a>
-    <nav aria-label="Навигация в подвале">
-      {#each pages as [route, title]}
-        <a href={'#/' + (route === 'support' ? 'support/help' : route)} aria-current={current === route ? 'page' : undefined}>{title}</a>
+    <nav aria-label="Документы">
+      {#each documents as { slug, title } (slug)}
+        <a href={'#/documents/' + slug}>{title}</a>
       {/each}
     </nav>
+    <address aria-label="Тестовые контактные данные">
+      <span>ООО «Хайвбокс»</span>
+      <span>+7 (000) 000-00-00</span>
+      <span>support@hivebox.example</span>
+      <span>г. Москва, адрес уточняется</span>
+    </address>
   </div>
 </footer>
 
 <style>
-  .app-footer { border-block-start: 1px solid var(--ui-line); background: var(--ui-card); color: var(--ui-foreground); }
-  .footer-inner {
-    width: min(calc(100% - 2 * var(--layout-gutter)), var(--layout-width)); margin: auto;
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem;
-    padding-block: 1rem max(1rem, env(safe-area-inset-bottom));
+  .app-footer {
+    border-block-start: 1px solid var(--ui-line);
+    background: var(--ui-card);
+    color: var(--ui-muted-foreground);
   }
-  nav { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
-  a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ui-muted-foreground); font-size: .875rem; text-decoration: none; }
-  a:hover, a[aria-current="page"] { color: var(--ui-foreground); text-decoration: underline; text-underline-offset: .25em; }
+  .footer-inner {
+    width: min(calc(100% - 2 * var(--layout-gutter)), var(--layout-width));
+    margin: auto;
+    display: grid;
+    padding-block: 1rem;
+    gap: .7rem;
+    font-size: .875rem;
+  }
+  nav, address { display: flex; flex-wrap: wrap; column-gap: 1.35rem; }
+  address { row-gap: .35rem; font-style: normal; overflow-wrap: anywhere; }
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--ui-foreground);
+    text-decoration: underline;
+    text-underline-offset: .23em;
+  }
 </style>

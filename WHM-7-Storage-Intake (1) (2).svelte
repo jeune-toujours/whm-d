@@ -1,11 +1,12 @@
 <script>
   import AddressInput from './src/components/AddressInput.svelte';
   import ProductImage from './src/components/ProductImage.svelte';
+  import VisitCalendar from './src/components/VisitCalendar.svelte';
   import { itemImageSlot } from './src/product-images.js';
   import DialogFrame from '$lib/components/ui/dialog.svelte';
   import Brand from '$lib/components/Brand.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
-  import { Archive, ArrowRight, Camera, Check, ChevronLeft, ChevronRight, CircleHelp, Copy, ImagePlus, ListChecks, MapPin, Minus, Moon, Package, Plus, ShieldCheck, Sun, User, Warehouse, X } from '@lucide/svelte';
+  import { Archive, ArrowRight, Check, ChevronLeft, ChevronRight, CircleHelp, Copy, ImagePlus, MapPin, Minus, Moon, Plus, Sun, User, Warehouse, X } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import { nationalPhone, formatNationalPhone, courierAddress } from './src/courier-fields.js';
 
@@ -115,8 +116,6 @@
     }
   ];
 
-  const optionIcons = { photos: Camera, inventory: ListChecks, materials: Package };
-
   const serviceDetails = {
     turnkey: {
       title: 'Мы всё сделаем сами',
@@ -147,6 +146,7 @@
     const soldOut = index === 1;
     const disabled = index === 2;
     return {
+      id: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
       label: new Intl.DateTimeFormat('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' }).format(date),
       short: new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' }).format(date),
       disabled,
@@ -192,7 +192,7 @@
   let selectedDateIndex = $state(0);
   let selectedSlot = $state('');
   let loadingSlots = $state(false);
-  let noSlots = $state(false);
+  let dateTags = $state(null);
 
   let addressQuery = $state('');
   let selectedAddress = $state('');
@@ -231,6 +231,9 @@
   let isDark = $derived(theme === 'halloween');
   let addressState = $derived(courierAddress(addressQuery, addressCatalog));
   let selectedDate = $derived(dates[selectedDateIndex]);
+  let noSlots = $derived(!selectedDate?.slots.some(slot => !slot.disabled));
+  let nextDates = $derived(dates.filter((date, index) =>
+    index !== selectedDateIndex && !date.disabled && date.slots.some(slot => !slot.disabled)).slice(0, 2));
   let totalQuantity = $derived(
     allItems.reduce((sum, item) => sum + (quantities[item.id] || 0), 0) +
       oversizeItems.length
@@ -400,7 +403,6 @@
     selectedDateIndex = 0;
     selectedSlot = '';
     loadingSlots = false;
-    noSlots = false;
     addressQuery = '';
     selectedAddress = '';
     apartment = '';
@@ -531,17 +533,16 @@
   }
 
   function selectDate(index) {
-    if (dates[index].disabled) return;
+    if (!dates[index] || dates[index].disabled || index === selectedDateIndex) return;
     selectedDateIndex = index;
     selectedSlot = '';
-    noSlots = dates[index].soldOut;
     haptic();
   }
 
-  function chooseNearestDate(index) {
-    selectedDateIndex = index;
-    noSlots = false;
-    selectedSlot = '';
+  function pickCalendarDate(id) {
+    const index = dates.findIndex(date => date.id === id);
+    selectDate(index);
+    dateTags?.children[index]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   function selectSlot(slot) {
@@ -1242,7 +1243,6 @@
 
               <div class="option-list">
                 {#each visibleOptions as option}
-                  {@const Icon = optionIcons[option.id] ?? Package}
                   <button
                     type="button"
                     class="option-card"
@@ -1250,7 +1250,6 @@
                     aria-pressed={Boolean(optionSelections[option.id])}
                     onclick={() => toggleOption(option.id)}
                   >
-                    <span class="option-label"><Icon size={22} aria-hidden="true" /></span>
                     <span class="option-copy">
                       <strong>{option.title}</strong>
                       <span>{option.description}</span>
@@ -1311,7 +1310,6 @@
                 </section>
 
                 <section class="insurance-result" class:active={insuranceReady}>
-                  <span class="option-label"><ShieldCheck size={22} aria-hidden="true" /></span>
                   <div>
                     <h2>Страховая премия</h2>
                     {#if insuranceReady}
@@ -1411,7 +1409,9 @@
                   </div>
                 </div>
               {:else}
-                <div class="date-scroller" aria-label="Даты">
+                <div class="schedule-date-row">
+                  <VisitCalendar {dates} selected={selectedDate?.id} onSelect={pickCalendarDate} />
+                  <div class="date-scroller" aria-label="Даты" bind:this={dateTags}>
                   {#each dates as date, index}
                     <button
                       type="button"
@@ -1423,16 +1423,20 @@
                       {date.label}
                     </button>
                   {/each}
+                  </div>
                 </div>
 
                 {#if noSlots}
                   <div class="empty-notice" role="status">
                     <h2>На эту дату нет свободного времени</h2>
-                    <p>Ближайшие свободные даты:</p>
-                    <div class="nearest-dates">
-                      <button type="button" onclick={() => chooseNearestDate(3)}>9 августа</button>
-                      <button type="button" onclick={() => chooseNearestDate(4)}>10 августа</button>
-                    </div>
+                    {#if nextDates.length}
+                      <p>Ближайшие свободные даты</p>
+                      <div class="nearest-dates">
+                        {#each nextDates as date (date.id)}
+                          <button type="button" onclick={() => pickCalendarDate(date.id)}>{date.short}</button>
+                        {/each}
+                      </div>
+                    {/if}
                   </div>
                 {:else}
                   <div class="slot-grid" aria-label="Временные интервалы">
@@ -2705,7 +2709,9 @@
   }
 
   .weight-limit {
-    margin-top: 0.25rem;
+    margin: 0;
+    font-size: .85rem;
+    line-height: 1.25;
     color: var(--color-base-content) !important;
     font-weight: 700;
   }
@@ -2752,14 +2758,16 @@
     min-width: 0;
     flex-direction: column;
     justify-content: space-between;
-    gap: 0.65rem;
+    gap: 0.4rem;
   }
 
   .item-info > div {
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
+    gap: 0.2rem;
   }
+
+  .item-info p { margin: 0; }
 
   .item-info p,
   .separate-copy p,
@@ -2815,7 +2823,7 @@
   }
 
   .separate-card {
-    --compact-media-size: 3.45rem;
+    --compact-media-size: 3.864rem;
     display: grid;
     width: 100%;
     min-height: 4.5rem;
@@ -2941,9 +2949,9 @@
   .option-card {
     display: grid;
     width: 100%;
-    min-height: 6.25rem;
+    min-height: 5.5rem;
     padding: 0.85rem;
-    grid-template-columns: 3.4rem minmax(0, 1fr) 2.8rem;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.75rem;
     text-align: left;
@@ -2952,17 +2960,6 @@
     background: var(--color-base-100);
     cursor: pointer;
     transition: border 160ms ease, background 160ms ease;
-  }
-
-  .option-label {
-    display: grid;
-    width: 3.4rem;
-    height: 3.4rem;
-    padding: 0.25rem;
-    place-items: center;
-    border-radius: var(--radius-field);
-    background: var(--placeholder-bg);
-    color: var(--placeholder-content);
   }
 
   .option-copy {
@@ -3021,10 +3018,7 @@
   }
 
   .insurance-result {
-    display: grid;
-    grid-template-columns: 3.4rem minmax(0, 1fr);
-    align-items: center;
-    gap: 0.75rem;
+    min-width: 0;
   }
 
   .insurance-result.active {
@@ -3079,10 +3073,12 @@
     transform: translateX(1.15rem);
   }
 
+  .schedule-date-row { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+
   .date-scroller {
     display: flex;
-    margin-inline: -1rem;
-    padding-inline: 1rem;
+    min-width: 0;
+    padding: .25rem;
     gap: 0.55rem;
     overflow-x: auto;
     scrollbar-width: none;
@@ -3971,7 +3967,7 @@
     }
 
     .separate-card {
-      --compact-media-size: 2.99rem;
+      --compact-media-size: 3.349rem;
       gap: 0.5rem;
     }
 
@@ -3980,15 +3976,10 @@
     }
 
     .option-card {
-      grid-template-columns: 2.8rem minmax(0, 1fr) 2.6rem;
       padding: 0.7rem;
       gap: 0.55rem;
     }
 
-    .option-label {
-      width: 2.8rem;
-      height: 2.8rem;
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {

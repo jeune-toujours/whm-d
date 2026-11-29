@@ -80,7 +80,16 @@ try {
     await page.getByText('Стоимость хранения в месяц', { exact: true }).waitFor();
     assert.equal(await page.getByText(/Текущий тариф|Изменить тариф/).count(), 0);
     const footer = page.getByRole('contentinfo');
-    await footer.getByRole('link', { name: 'Помощь', exact: true }).click();
+    const menu = page.getByRole('navigation', { name: 'Основная навигация' });
+    assert.deepEqual(await footer.getByRole('link').allTextContents(), [
+      'Пользовательское соглашение', 'Политика конфиденциальности', 'Соглашение о предоставлении услуг'
+    ]);
+    await footer.getByRole('link', { name: 'Соглашение о предоставлении услуг' }).click();
+    await page.getByRole('heading', { name: 'Соглашение о предоставлении услуг' }).waitFor();
+    await page.getByRole('button', { name: 'Вернуться назад', exact: true }).click();
+    await page.waitForURL('**/#/profile');
+    await menu.getByRole('link', { name: 'Помощь', exact: true }).click();
+    assert.equal(await menu.getByRole('link', { name: 'Помощь' }).getAttribute('aria-current'), 'page');
     const faq = await page.getByRole('heading', { name: 'Частые вопросы' }).boundingBox();
     const [itemTopic, appTopic] = await Promise.all([
       page.getByRole('button', { name: /Проблема с вещью/ }).boundingBox(),
@@ -94,7 +103,7 @@ try {
     await page.getByText(/отметьте нужные позиции/).waitFor();
     await page.getByRole('button', { name: 'Назад', exact: true }).click();
     await page.waitForURL('**/#/profile');
-    await footer.getByRole('link', { name: 'Мои вещи', exact: true }).click();
+    await menu.getByRole('link', { name: 'Мои вещи', exact: true }).click();
     await page.getByRole('button', { name: 'Поддержка' }).click();
     await page.getByRole('button', { name: 'Проблема с приложением', exact: false }).click();
     await page.getByRole('button', { name: 'Назад', exact: true }).click();
@@ -153,6 +162,13 @@ try {
     assert.equal(await skip.getAttribute('class'), skipStyle);
     await skip.click();
     await page.getByRole('button',{name:/Курьер заберёт/}).click();
+    const calendarTrigger = page.getByRole('button', { name: 'Выбрать дату в календаре' });
+    await calendarTrigger.click();
+    const calendar = page.getByRole('dialog', { name: 'Выберите дату' });
+    await calendar.locator('.calendar-day:not([data-disabled]):not([data-selected])').first().click();
+    await calendar.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.activeElement?.matches('.calendar-trigger'));
+    assert.equal(await page.locator('.date-scroller button[aria-pressed="true"]').count(), 1);
     await page.locator('.slot-grid button:not([disabled])').first().click();await page.locator('.sticky-bar .primary-button').click();
     const address = page.getByRole('combobox', { name: 'Новый адрес' });
     await address.fill('Тверская');
@@ -202,7 +218,9 @@ try {
     await page.getByRole('combobox', { name: 'Адрес доставки' }).fill('Садовническая набережная 1');
     await page.locator('.phone-field input').fill('8 (999) 000-00-01');
     assert.equal(await page.locator('.phone-field input').inputValue(),'999 000 00 01');
-    await page.locator('.date-row button').first().click();
+    await page.getByRole('button', { name: 'Выбрать дату в календаре' }).click();
+    await page.getByRole('dialog', { name: 'Выберите дату' }).locator('.calendar-day:not([data-disabled])').first().click();
+    assert.equal(await page.locator('.date-row button[aria-pressed="true"]').count(), 1);
     await page.locator('.slot-grid button').first().click();
     await page.locator('.panel-actions .primary-button').click();
     await page.locator('.consent-item input').check();

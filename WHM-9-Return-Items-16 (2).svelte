@@ -1,6 +1,7 @@
 <script>
   import AddressInput from './src/components/AddressInput.svelte';
   import ProductImage from './src/components/ProductImage.svelte';
+  import VisitCalendar from './src/components/VisitCalendar.svelte';
   import { itemImageSlot, itemPhoto } from './src/product-images.js';
   import DialogFrame from '$lib/components/ui/dialog.svelte';
   import Brand from '$lib/components/Brand.svelte';
@@ -160,6 +161,7 @@
   let exitConfirm = $state(false);
   let selectedDate = $state('');
   let selectedSlot = $state('');
+  let courierDateTags = $state(null);
   let addressMode = $state('saved');
   let address = $state(savedAddress);
   let apartment = $state(live ? '' : '18');
@@ -308,6 +310,14 @@
     selectedSlot = '';
     calculatedPrice = null;
     formError = '';
+  }
+
+  function selectCourierDate(id) {
+    if (selectedDate !== id) selectedSlot = '';
+    selectedDate = id;
+    formError = '';
+    const index = availableDates.findIndex(date => date.id === id);
+    courierDateTags?.children[index]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   function goToSchedule() {
@@ -827,13 +837,17 @@
                   <div class="date-column">
                     <div class="schedule-section">
                       <h2>Дата</h2>
-                      <div class="date-row" class:has-error={missingDate}>
-                        {#each availableDates as date}
-                          <button class:active={selectedDate === date.id} type="button" onclick={() => { selectedDate = date.id; formError = ''; }}>
-                            <span>{date.weekday}</span>
-                            <strong>{date.day}</strong>
-                          </button>
-                        {/each}
+                      <div class="courier-dates">
+                        <VisitCalendar dates={availableDates} selected={selectedDate} onSelect={selectCourierDate} />
+                        <div class="date-row" class:has-error={missingDate} bind:this={courierDateTags}>
+                          {#each availableDates as date (date.id)}
+                            <button class:active={selectedDate === date.id} aria-pressed={selectedDate === date.id}
+                              disabled={date.disabled || date.soldOut} type="button" onclick={() => selectCourierDate(date.id)}>
+                              <span>{date.weekday}</span>
+                              <strong>{date.day}</strong>
+                            </button>
+                          {/each}
+                        </div>
                       </div>
                     </div>
                     <div class="schedule-section">
@@ -2023,6 +2037,17 @@
     border: 2px solid transparent;
     border-radius: var(--radius-box);
     transition: border-color 180ms ease;
+  }
+
+  .courier-dates { display: flex; align-items: center; min-width: 0; gap: .4rem; margin-top: .7rem; }
+  .courier-dates .date-row {
+    min-width: 0;
+    margin-top: 0;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(4.65rem, 1fr);
+    overflow-x: auto;
+    scrollbar-width: thin;
   }
 
   .date-row.has-error,

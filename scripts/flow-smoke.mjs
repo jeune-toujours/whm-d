@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chromium } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 import {verifyCourierAddressFields} from './courier-smoke.mjs';
 
 const base = process.env.WHM_BASE_URL || 'http://127.0.0.1:4173';
@@ -89,7 +89,7 @@ try {
     await page.getByRole('button', { name: 'Вернуться назад', exact: true }).click();
     await page.waitForURL('**/#/profile');
     await menu.getByRole('link', { name: 'Помощь', exact: true }).click();
-    assert.equal(await menu.getByRole('link', { name: 'Помощь' }).getAttribute('aria-current'), 'page');
+    await expect(menu.getByRole('link', { name: 'Помощь' })).toHaveAttribute('aria-current', 'page');
     const faq = await page.getByRole('heading', { name: 'Частые вопросы' }).boundingBox();
     const [itemTopic, appTopic] = await Promise.all([
       page.getByRole('button', { name: /Проблема с вещью/ }).boundingBox(),
@@ -168,7 +168,7 @@ try {
     await calendar.locator('.calendar-day:not([data-disabled]):not([data-selected])').first().click();
     await calendar.waitFor({ state: 'hidden' });
     await page.waitForFunction(() => document.activeElement?.matches('.calendar-trigger'));
-    assert.equal(await page.locator('.date-scroller button[aria-pressed="true"]').count(), 1);
+    await expect(page.locator('.date-scroller button[aria-pressed="true"]')).toHaveCount(1);
     await page.locator('.slot-grid button:not([disabled])').first().click();await page.locator('.sticky-bar .primary-button').click();
     const address = page.getByRole('combobox', { name: 'Новый адрес' });
     await address.fill('Тверская');
@@ -220,7 +220,7 @@ try {
     assert.equal(await page.locator('.phone-field input').inputValue(),'999 000 00 01');
     await page.getByRole('button', { name: 'Выбрать дату в календаре' }).click();
     await page.getByRole('dialog', { name: 'Выберите дату' }).locator('.calendar-day:not([data-disabled])').first().click();
-    assert.equal(await page.locator('.date-row button[aria-pressed="true"]').count(), 1);
+    await expect(page.locator('.date-row button[aria-pressed="true"]')).toHaveCount(1);
     await page.locator('.slot-grid button').first().click();
     await page.locator('.panel-actions .primary-button').click();
     await page.locator('.consent-item input').check();

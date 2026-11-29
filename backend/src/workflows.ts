@@ -83,6 +83,54 @@ async function closeIntake(req: PayloadRequest, order: Awaited<ReturnType<typeof
   await event(req, order, 'cancelled', reason)
 }
 
+type ArchiveTarget = { orderID: string; itemID: string }
+
+async function archiveIntakeItems(req: PayloadRequest, targets: ArchiveTarget[], reason: string) {
+  const byOrder = new Map<string, string[]>()
+  for (const { orderID, itemID } of targets) {
+    const items = byOrder.get(orderID) ?? []
+    items.push(itemID)
+    byOrder.set(orderID, items)
+  }
+  const orders = await Promise.all([...byOrder.keys()].map(id => orderByID(req, id)))
+  const locks = orders.flatMap(order => {
+    const owner = relationID(order.owner)
+    return [`client-orders:${owner}`, `payment-owner:${owner}`, `order:${order.id}`]
+  })
+  locks.push(...targets.map(({ itemID }) => `item:${itemID}`))
+  return transaction(req, locks, async () => {
+    let archivedCount = 0
+    for (const [orderID, itemIDs] of byOrder) {
+      const order = await orderByID(req, orderID)
+      const orderItemIDs = (order.items || []).map(relationID)
+      const owner = relationID(order.owner)
+      if (order.type !== 'intake' || itemIDs.some(id => !orderItemIDs.includes(id))) throw conflict('Вещь не входит в эту заявку на сдачу.')
+      const { docs: items } = await req.payload.find({
+        collection: 'storage-items', req, overrideAccess: false, depth: 0, pagination: false, where: { id: { in: itemIDs } },
+      })
+      if (items.length !== itemIDs.length || items.some(item => relationID(item.owner) !== owner)) throw conflict('Вещь не входит в эту заявку на сдачу.')
+      const pending = items.filter(item => item.status !== 'archived')
+      if (!pending.length) continue
+      if (order.status !== 'created' || pending.some(item => item.status !== 'expected' || item.cell || item.startedAt)) {
+        throw conflict('В архив можно отправить только вещь, которую ещё не приняли.')
+      }
+      for (const item of pending) {
+        await archiveItem(req, item.id, reason)
+        await event(req, order, 'created', `Вещь ${item.internalID} отправлена в архив приёмки`)
+      }
+      archivedCount += pending.length
+      if (await countIntakeItems(req, orderItemIDs, { equals: 'expected' })) continue
+      if (await countIntakeItems(req, orderItemIDs, { equals: 'received' })) {
+        await req.payload.update({ collection: 'orders', id: orderID, req, overrideAccess: true, context: wf, data: { status: 'received' } })
+        await event(req, order, 'received')
+      } else {
+        await closeIntake(req, order, 'Вещи не поступили на склад')
+      }
+    }
+    return { ok: true, archivedCount }
+  })
+}
+
 export const workflowEndpoints = [
   endpoint('/v1/dashboard', 'get', async req => {
     const user = clientUser(req)
@@ -196,34 +244,19 @@ export const workflowEndpoints = [
     ])
     return json({ ok: true, role: req.user!.role, orders: orders.docs.map(o => ({ ...orderDTO(o), type: o.type, ownerID: relationID(o.owner), clientName: typeof o.owner === 'object' ? `${o.owner.firstName || ''} ${o.owner.lastName || ''}`.trim() : '', picked: (o.picked || []).map(relationID) })), items: items.docs.map(i => ({ ...itemDTO(i), ownerID: relationID(i.owner), cell: relationID(i.cell), cellName: typeof i.cell === 'object' ? i.cell?.name : '' })), cells: cells.docs.map(c => ({ id: c.id, name: c.name, barcode: c.barcode, capacity: c.capacity, active: c.active, occupied: items.docs.filter(i => relationID(i.cell) === c.id && i.status !== 'returned').length })), tickets: tickets.docs.map(t => ({ id: t.id, subject: t.subject, attachments: (t.attachments || []).filter((m: any) => typeof m === 'object').map((m: any) => ({ filename: m.filename, url: m.url })), status: t.status, type: t.type, closeReason: t.closeReason || '', messages: messages.docs.filter(m => relationID(m.ticket) === t.id).map(m => ({ text: m.text, author: m.authorRole, date: dateLabel(m.createdAt) })) })) })
   }),
+  endpoint('/v1/warehouse/archive-items', 'post', async req => {
+    staffUser(req)
+    const { items, reason } = await body(req)
+    if (!Array.isArray(items) || !items.length || items.length > 50) throw bad('Выберите от 1 до 50 вещей.')
+    const targets = items.map(item => ({ itemID: idOf(item?.itemID).toLowerCase(), orderID: idOf(item?.orderID).toLowerCase() }))
+    if (new Set(targets.map(item => item.itemID)).size !== targets.length) throw bad('Вещи не должны повторяться.')
+    return json(await archiveIntakeItems(req, targets, required(reason, 500)))
+  }),
   endpoint('/v1/warehouse/orders/:id/archive-item', 'post', async req => {
     staffUser(req)
-    const id = idOf(req.routeParams?.id), data = await body(req)
-    const itemID = idOf(data.itemID), reason = required(data.reason, 500)
-    const initial = await orderByID(req, id)
-    const owner = relationID(initial.owner)
-    return json(await transaction(req, [`client-orders:${owner}`, `payment-owner:${owner}`, `order:${id}`, `item:${itemID}`], async () => {
-      const order = await orderByID(req, id)
-      const ids = (order.items || []).map(relationID)
-      if (order.type !== 'intake' || !ids.includes(itemID)) throw conflict('Вещь не входит в эту заявку на сдачу.')
-      const item = await req.payload.findByID({ collection: 'storage-items', id: itemID, req, overrideAccess: false, depth: 0 })
-      if (relationID(item.owner) !== owner) throw conflict('Вещь не входит в эту заявку на сдачу.')
-      if (item.status === 'archived') return { ok: true }
-      if (order.status !== 'created' || item.status !== 'expected' || item.cell || item.startedAt) {
-        throw conflict('В архив можно отправить только вещь, которую ещё не приняли.')
-      }
-      await archiveItem(req, itemID, reason)
-      await event(req, order, 'created', `Вещь ${item.internalID} отправлена в архив приёмки`)
-      if (!(await countIntakeItems(req, ids, { equals: 'expected' }))) {
-        if (await countIntakeItems(req, ids, { equals: 'received' })) {
-          await req.payload.update({ collection: 'orders', id, req, overrideAccess: true, context: wf, data: { status: 'received' } })
-          await event(req, order, 'received')
-        } else {
-          await closeIntake(req, order, 'Вещи не поступили на склад')
-        }
-      }
-      return { ok: true }
-    }))
+    const data = await body(req)
+    const result = await archiveIntakeItems(req, [{ orderID: idOf(req.routeParams?.id), itemID: idOf(data.itemID) }], required(data.reason, 500))
+    return json({ ok: result.ok })
   }),
   endpoint('/v1/warehouse/orders/:id/receive', 'post', async req => {
     staffUser(req); const id = idOf(req.routeParams?.id), data = await body(req), itemID = idOf(data.itemID), barcode = required(data.barcode, 80), seal = text(data.seal, 80), sealPhoto = data.sealPhoto ? idOf(data.sealPhoto) : undefined, evidence = idsOf(data.evidence)

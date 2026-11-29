@@ -2,11 +2,12 @@
 import { Archive, RefreshCw } from 'lucide-react'
 import { ArchiveIntakeItem } from './ArchiveIntakeItem'
 import { Button } from './ui/Button'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Gutter } from '@payloadcms/ui'
 import Link from 'next/link'
 import { BarcodeField } from './BarcodeField'
 import { api, createSupportReply } from './warehouse-api'
+import { WarehouseQueueTable, type QueueRow } from './WarehouseQueueTable'
 
 type Mode = 'receive' | 'place' | 'pick' | 'return' | 'support'
 const titles: Record<Mode, string> = { receive: 'Приёмка', place: 'Размещение', pick: 'Подбор', return: 'Выдача', support: 'Обращения клиентов' }
@@ -21,6 +22,10 @@ async function upload(file: File, owner: string, purpose: string) {
 export function WarehousePanel({ mode }: { mode: Mode }) {
   const [data, setData] = useState<any>(null), [error, setError] = useState(''), [loading, setLoading] = useState(false)
   const revision = useRef(0)
+  const [view, setView] = useState<'table' | 'cards'>('table')
+  const [openItemID, setOpenItemID] = useState<string | null>(null)
+  const detail = useRef<HTMLElement>(null)
+  const detailID = useId()
   const load = useCallback(async () => {
     const request = ++revision.current
     try {
@@ -47,6 +52,26 @@ export function WarehousePanel({ mode }: { mode: Mode }) {
       : mode === 'pick' && order.type === 'return' && ['created', 'picking'].includes(order.backendStatus)
     return queue && order.items.some((item: any) => itemsById.get(item.id)?.status === itemStage[mode])
   })
+  const hasTable = mode in itemStage
+  const showingTable = hasTable && view === 'table'
+  const rows: QueueRow[] = showingTable ? orders.flatMap((order: any) => order.items.flatMap(({ id }: { id: string }) => {
+    const item = itemsById.get(id)
+    return item?.status === itemStage[mode] ? [{ item, order }] : []
+  })) : []
+  const opened = rows.find(({ item }) => item.id === openItemID)
+  const openedID = opened?.item.id
+  useEffect(() => { if (openedID) detail.current?.focus() }, [openedID])
+
+  function openItem(id: string) {
+    if (id === openItemID) detail.current?.focus()
+    else setOpenItemID(id)
+  }
+
+  function closeItem() {
+    setOpenItemID(null)
+    document.getElementById(`queue-open-${openItemID}`)?.focus()
+  }
+
   return <Gutter><section className="whm-work">
     <div className="inventory-toolbar">
       <h1>{titles[mode]}</h1>
@@ -57,14 +82,25 @@ export function WarehousePanel({ mode }: { mode: Mode }) {
     </div>
     {error && <p className="whm-error" role="alert">{error}</p>}
     {!data && !error && <p role="status">Загрузка…</p>}
-    {mode === 'support' ? (data?.tickets || []).map((ticket: any) => <Ticket key={ticket.id} ticket={ticket} busy={loading} perform={perform} />) : orders.map((order: any) => <section key={order.id} className="whm-order"><h2>{order.number} · {order.statusLabel}</h2><p>{order.clientName || 'Клиент'} · {order.fulfillment === 'courier' ? 'Курьер' : 'Самостоятельная передача'} · {order.slot || 'Время не согласовано'}</p><p>{order.address}</p>
+    {hasTable && <div className="whm-toolbar-actions whm-queue-views" role="group" aria-label="Вид очереди">
+      <Button aria-pressed={showingTable} onClick={() => setView('table')}>Таблица</Button>
+      <Button aria-pressed={!showingTable} onClick={() => setView('cards')}>Карточки</Button>
+    </div>}
+    {showingTable ? data && <>
+      <WarehouseQueueTable rows={rows} canArchive={mode === 'receive'} busy={loading} detailID={detailID}
+        openID={openedID ?? null} onOpen={openItem} refresh={load} />
+      {opened && <section id={detailID} ref={detail} tabIndex={-1} className="whm-order whm-queue-detail" aria-label={`Заявка ${opened.order.number}, ${opened.item.title}`}>
+        <div className="inventory-toolbar"><h2>{opened.order.number}</h2><Button onClick={closeItem}>Закрыть карточку</Button></div>
+        <ItemOperation key={opened.item.id} mode={mode} order={opened.order} item={opened.item} cells={data.cells} busy={loading} perform={perform} refresh={load} />
+      </section>}
+    </> : mode === 'support' ? (data?.tickets || []).map((ticket: any) => <Ticket key={ticket.id} ticket={ticket} busy={loading} perform={perform} />) : orders.map((order: any) => <section key={order.id} className="whm-order"><h2>{order.number} · {order.statusLabel}</h2><p>{order.clientName || 'Клиент'} · {order.fulfillment === 'courier' ? 'Курьер' : 'Самостоятельная передача'} · {order.slot || 'Время не согласовано'}</p><p>{order.address}</p>
       {mode === 'return' ? <Handover order={order} busy={loading} perform={perform} /> : order.items.map((item: any) => {
         const actual = itemsById.get(item.id)
         if (!actual || actual.status !== itemStage[mode]) return null
         return <ItemOperation key={item.id} mode={mode} order={order} item={actual} cells={data.cells} busy={loading} perform={perform} refresh={load} />
       })}
     </section>)}
-    {data && (mode === 'support' ? !data.tickets.length : !orders.length) && <p className="whm-empty">Очередь пуста.</p>}
+    {data && !showingTable && (mode === 'support' ? !data.tickets.length : !orders.length) && <p className="whm-empty">Очередь пуста.</p>}
   </section></Gutter>
 }
 type Perform = (fn: () => Promise<unknown>) => Promise<void>

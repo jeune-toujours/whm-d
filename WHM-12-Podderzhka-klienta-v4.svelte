@@ -139,7 +139,6 @@
     onOpenRelatedOrder = () => {},
     onReplyTicket = defaultReplyTicket,
     onGoHome = () => {},
-    onBack = onGoHome,
     loadQuestions = () => []
   } = $props();
 
@@ -416,7 +415,6 @@
     else if (screen === 'confirmation') screen = 'select';
     else if (screen === 'detail') screen = 'list';
     else if (screen === 'list') screen = 'select';
-    else onBack();
   }
 
   function resetToSelect() {
@@ -456,7 +454,7 @@
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
-  <AppHeader {theme} mobileBrand={screen === 'select'} onBack={goBack} />
+  <AppHeader {theme} mobileBrand={screen === 'select'} onBack={screen === 'select' ? undefined : goBack} />
 
   <main class="page-shell support-shell">
     {#if screen === 'select'}

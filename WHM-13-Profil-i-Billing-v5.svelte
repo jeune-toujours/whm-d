@@ -33,7 +33,6 @@
    * - onOpenSupport()                 -> WHM-12
    * - onOpenTerms() / onOpenPrivacy()
    * - onGoToReturn()                  -> WHM-9
-   * - onGoBack()                      -> WHM-4
    * - onLogout()                      -> WHM-3
    * - onDeleteAccount()               -> { ok, message? }
    */
@@ -118,7 +117,6 @@
     onOpenTerms = () => {},
     onOpenPrivacy = () => {},
     onGoToReturn = () => {},
-    onGoBack = () => {},
     onLogout = () => {},
     onDeleteAccount = async () => ({ ok: true })
   } = $props();
@@ -456,7 +454,7 @@
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
-  <AppHeader {theme} mobileBrand onBack={onGoBack} />
+  <AppHeader {theme} mobileBrand />
 
   <main class="page-shell profile-shell">
     <div class="page-heading">

@@ -302,7 +302,7 @@
 
   let {
     live = false, initialOrderId = '', viewKey = '', onLoadPage = null, onLoadDetail = null, onSelectOrder = () => {},
-    financialView = false, onLoadPayments = null, onPaymentReceipt = () => {}, onPaymentRetry = () => {}, onShowOrders = () => {}, onShowPayments = () => {},
+    financialView = false, onLoadPayments = null, onPaymentReceipt = () => {}, onPaymentRetry = () => {}, onShowOrders = () => {},
     onOpenProfile = () => {},
     orders = live ? [] : demoOrders,
     activeOrder = demoActiveOrder,
@@ -377,6 +377,7 @@
   }
   function moreHistory() { return loadPage({search:searchQuery,type:typeFilter,status:statusFilter,period:periodFilter,method:methodFilter,services:servicesOnly,sort:sortOrder},true); }
   let selectedOrder = $derived(detailCache[selectedOrderId] || orders.find((order) => order.id === selectedOrderId) || null);
+  let showingOrder = $derived(!financialView && Boolean(selectedOrderId || initialOrderId));
   let advancedFilterCount = $derived(
     Number(statusFilter !== 'all') +
       Number(periodFilter !== 'all') +
@@ -613,8 +614,8 @@
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
-  <AppHeader {theme} mobileBrand={!financialView && !initialOrderId && !selectedOrderId} onBack={selectedOrder && !financialView ? closeOrder : onBack}
-    backLabel={selectedOrder && !financialView ? "Назад к истории" : "Назад"} onProfile={onOpenProfile} />
+  <AppHeader {theme} mobileBrand={!financialView && !showingOrder} onBack={financialView ? onBack : showingOrder ? closeOrder : undefined}
+    backLabel={showingOrder ? "Назад к истории" : "Назад"} onProfile={onOpenProfile} />
 
   <main class="history-shell">
     {#if live && financialView}
@@ -862,9 +863,7 @@
       <section class="list-view screen-enter" aria-labelledby="history-title">
         <div class="page-heading">
           <div>
-            <p class="page-kicker">Ваши заказы</p>
             <h1 id="history-title">История заказов</h1>
-            {#if live}<button data-slot="button" class="text-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={onShowPayments}>Все платежи</button>{/if}
             <p>Сдача, хранение, возвраты и оплата в одном месте.</p>
           </div>
           <div class="order-count"><strong>{orders.length}</strong><span>всего</span></div>
@@ -1283,7 +1282,7 @@
   @keyframes screen-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
   .page-heading { display: flex; align-items: end; justify-content: space-between; gap: 1.5rem; padding: clamp(1.5rem, 4vw, 3.2rem) 0 2rem; }
-  .page-kicker, .order-kicker { color: var(--soft-content); font-size: var(--type-caption); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+  .order-kicker { color: var(--soft-content); font-size: var(--type-caption); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
   .page-heading h1, .detail-heading h1 { margin-top: 0.2rem; }
   .page-heading > div > p:last-child { margin-top: 0.85rem; color: var(--soft-content); max-width: 35rem; }
   .order-count { width: 5.5rem; height: 5.5rem; border-radius: 999px; display: grid; place-items: center; align-content: center; flex: 0 0 auto; background: var(--color-primary); color: #171717; transform: rotate(4deg); }
@@ -1535,8 +1534,8 @@
     .search-and-sort { grid-template-columns: 1fr; }
     .sort-field { min-width: 0; }
     .filter-bar { align-items: stretch; }
-    .type-filters { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); }
-    .type-filters button { min-width: 0; padding-inline: 0.45rem; }
+    .type-filters { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .type-filters button { min-width: 0; padding-inline: 0.2rem; font-size: var(--type-secondary); white-space: nowrap; }
     .filter-button { flex: 0 0 auto; padding-inline: 0.75rem; }
     .filter-button { font-size: 0; gap: 0.35rem; }
     .filter-button :global(svg), .filter-button span { font-size: var(--type-meta); }

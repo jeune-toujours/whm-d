@@ -25,6 +25,11 @@ async function inspect(page, name, mobileBrand = false) {
       if (Math.abs(bounds.width - width) > 1) problems.push('app header is not full width');
       if (Math.abs(bounds.height - 72) > 1) problems.push('app header height is inconsistent');
       if (visible(brand) !== (!mobile || mobileBrand)) problems.push('unexpected logo visibility');
+      if (mobileBrand && appHeader.querySelector('.navigation-back')) problems.push('main tab has a back button');
+      if (visible(brand)) {
+        const expectedLogo = document.documentElement.dataset.whmTheme === 'halloween' ? 'wordmark-dark' : 'wordmark-light';
+        if (!brand.querySelector('img').currentSrc.includes(expectedLogo)) problems.push('header does not use the current theme wordmark');
+      }
       for (const control of appHeader.querySelectorAll('button')) {
         if (!visible(control)) continue;
         const area = rect(control);
@@ -48,13 +53,13 @@ async function inspect(page, name, mobileBrand = false) {
     for (const field of document.querySelectorAll('main :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], .otp-cell), textarea, select)')) {
       if (visible(field) && Math.abs(parseFloat(getComputedStyle(field).fontSize) - rem) > 0.1) problems.push('form field text differs from the body text size');
     }
-    for (const button of document.querySelectorAll('.flow-shell .segmented-control button')) {
+    for (const button of document.querySelectorAll(':is(.flow-shell .segmented-control, .history-shell .type-filters) button')) {
       if (!visible(button)) continue;
       const text = document.createRange();
       text.selectNodeContents(button);
       const lines = text.getClientRects();
       const bounds = rect(button);
-      if (lines.length !== 1 || lines[0].left < bounds.left || lines[0].right > bounds.right) problems.push('return filter label does not fit on one line');
+      if (lines.length !== 1 || lines[0].left < bounds.left || lines[0].right > bounds.right) problems.push('filter label does not fit on one line');
     }
     for (const button of document.querySelectorAll('button[aria-label]')) {
       if (!/^Назад/.test(button.getAttribute('aria-label')) || !visible(button)) continue;

@@ -4,9 +4,9 @@
   import VisitCalendar from './src/components/VisitCalendar.svelte';
   import { itemImageSlot, itemPhoto } from './src/product-images.js';
   import DialogFrame from '$lib/components/ui/dialog.svelte';
-  import Brand from '$lib/components/Brand.svelte';
+  import AppHeader from './src/components/AppHeader.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
-  import { ArrowRight, Check, ChevronLeft, Lock, Moon, Search, Sun, TriangleAlert, Truck, Warehouse, X } from '@lucide/svelte';
+  import { ArrowRight, Check, Lock, Search, TriangleAlert, Truck, Warehouse, X } from '@lucide/svelte';
   import { tick } from 'svelte';
   import { nationalPhone, formatNationalPhone, courierAddress } from './src/courier-fields.js';
 
@@ -150,7 +150,7 @@
   let availableDates = $derived(live ? config.dates : demoAvailableDates), timeSlots = $derived(live ? config.slots : demoTimeSlots), pickupWarehouse = $derived(live ? config.warehouses[0] : demoPickupWarehouse);
   let operationKey = $state(crypto.randomUUID()), createdOrderID = $state('');
   let screen = $state('select');
-  let theme = $state('bumblebee');
+  let theme = $derived(initialTheme);
   let activeFilter = $state('all');
   let searchQuery = $state('');
   let selectedIds = $state([]);
@@ -184,7 +184,6 @@
 
   $effect.pre(() => {
     if (initialized) return;
-    theme = initialTheme;
     selectedIds = [...initialSelectedIds];
     initialized = true;
   });
@@ -252,11 +251,6 @@
   });
   let draftRestored = $state(false);
   $effect(() => { if (live && !isBusy && screen !== 'success') { const available = new Set(selectableUnits.map(u => u.id)); const next = selectedIds.filter(id => available.has(id)); if (next.length !== selectedIds.length) { selectedIds = next; formError = 'Статус вещей изменился. Недоступные позиции сняты с выбора.'; } } });
-  function toggleTheme() {
-    theme = isDark ? 'bumblebee' : 'halloween';
-    window.dispatchEvent(new CustomEvent('whm-theme-change', { detail: theme }));
-  }
-
   function formatMoney(value) {
     return new Intl.NumberFormat('ru-RU').format(value) + ' ₽';
   }
@@ -497,30 +491,9 @@
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
-  <header class="app-header">
-    <button class="brand" type="button" aria-label="WHM D — закрыть оформление" onclick={requestExit}>
-      <Brand />
-    </button>
-
-    <div class="header-actions">
-      {#if screen !== 'success'}
-        <button data-slot="button" class="close-button {buttonVariants({ variant: 'outline', size: 'sm' })}" type="button" onclick={requestExit}>Закрыть</button>
-      {/if}
-      <button
-        data-slot="button" class="theme-toggle {buttonVariants({ variant: 'outline', size: 'icon' })}"
-        type="button"
-        aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
-        title={isDark ? 'Светлая тема' : 'Тёмная тема'}
-        onclick={toggleTheme}
-      >
-        {#if isDark}
-          <Sun aria-hidden="true" />
-        {:else}
-          <Moon aria-hidden="true" />
-        {/if}
-      </button>
-    </div>
-  </header>
+  <AppHeader {theme} homeHref="" onBrand={screen === 'success' ? onNavigateHome : requestExit}
+    onBack={screen === 'success' ? undefined : goBack} onClose={screen === 'success' ? undefined : requestExit}
+    step={screen === 'success' ? undefined : currentStep + 1} totalSteps={steps.length} />
 
   <main class="flow-shell">
     {#if screen !== 'success'}
@@ -621,13 +594,6 @@
       {:else}
         <div class="flow-layout screen-enter">
           <section data-slot="card" class="content-panel">
-            <div class="panel-top">
-              <button data-slot="button" class="back-button {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Назад" onclick={goBack}>
-                <ChevronLeft aria-hidden="true" />
-              </button>
-              <span class="form-progress">{currentStep + 1} / {steps.length}</span>
-            </div>
-
             {#if screen === 'select'}
               <div class="page-heading">
                 <h1>Что хотите вернуть?</h1>
@@ -1164,7 +1130,6 @@
 
   .whm-app {
     --page-gutter: clamp(1rem, 3vw, 2.5rem);
-    --header-height: 5.25rem;
     --content-max: 90rem;
     --type-h1: clamp(2.25rem, 4.2vw, 4.25rem);
     --type-heading: clamp(1.35rem, 2.2vw, 2rem);
@@ -1215,90 +1180,15 @@
     background: radial-gradient(circle, color-mix(in oklab, var(--color-secondary) 11%, transparent), transparent 67%);
   }
 
-  .app-header {
-    position: relative;
-    z-index: 20;
-    width: min(100%, var(--content-max));
-    height: var(--header-height);
-    margin: 0 auto;
-    padding: 0 var(--page-gutter);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .brand,
-  .header-actions,
-  .panel-top,
   .filter-row,
   .review-head {
     display: flex;
     align-items: center;
   }
 
-  .brand {
-    gap: 0.7rem;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-  }
-
-  .header-actions {
-    gap: 0.65rem;
-  }
-
-  .close-button {
-    min-height: 2.75rem;
-    padding: 0.35rem 0.75rem;
-    border: 0;
-    background: transparent;
-    color: var(--soft-content);
-    cursor: pointer;
-  }
-
-  .theme-toggle,
-  .back-button {
-    width: 2.75rem;
-    height: 2.75rem;
-    display: grid;
-    place-items: center;
-    flex: 0 0 auto;
-    padding: 0;
-    border: var(--border) solid var(--soft-border);
-    border-radius: var(--radius-field);
-    background: color-mix(in oklab, var(--color-base-100) 88%, transparent);
-    color: var(--color-base-content);
-    cursor: pointer;
-    transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
-  }
-
-  .theme-toggle:hover,
-  .back-button:hover {
-    border-color: var(--color-primary);
-    background: var(--color-base-200);
-  }
-
-  .theme-toggle:active,
-  .back-button:active {
-    transform: scale(0.96);
-  }
-
-  .theme-toggle :global(svg),
-  .back-button :global(svg) {
-    width: 1.2rem;
-    height: 1.2rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
   .flow-shell {
     width: min(calc(100% - (var(--page-gutter) * 2)), var(--content-max));
-    min-height: calc(100dvh - var(--header-height) - 1.5rem);
+    min-height: calc(100dvh - var(--layout-header-height) - 1.5rem);
     margin: 0 auto 1.5rem;
   }
 
@@ -1378,16 +1268,7 @@
     padding: clamp(1.25rem, 3.5vw, 3.5rem);
   }
 
-  .panel-top {
-    justify-content: space-between;
-  }
 
-  .form-progress {
-    color: var(--faint-content);
-    font-weight: 750;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-  }
 
   .page-heading {
     max-width: 48rem;
@@ -2283,7 +2164,7 @@
   }
 
   .success-layout {
-    min-height: calc(100dvh - var(--header-height) - 1.5rem);
+    min-height: calc(100dvh - var(--layout-header-height) - 1.5rem);
     display: grid;
     place-items: center;
   }
@@ -2556,12 +2437,11 @@
 
   @media (max-width: 900px) {
     .whm-app {
-      --header-height: 4.5rem;
     }
 
     .flow-shell {
       width: 100%;
-      min-height: calc(100dvh - var(--header-height));
+      min-height: calc(100dvh - var(--layout-header-height));
       margin: 0;
     }
 
@@ -2578,7 +2458,7 @@
     }
 
     .content-panel {
-      min-height: calc(100dvh - var(--header-height) - 4.2rem);
+      min-height: calc(100dvh - var(--layout-header-height) - 4.2rem);
       padding: 1.25rem var(--page-gutter) 7.5rem;
     }
 
@@ -2626,11 +2506,11 @@
     }
 
     .success-layout {
-      min-height: calc(100dvh - var(--header-height));
+      min-height: calc(100dvh - var(--layout-header-height));
     }
 
     .success-card {
-      min-height: calc(100dvh - var(--header-height));
+      min-height: calc(100dvh - var(--layout-header-height));
       border-width: 1px 0 0;
       border-radius: 0;
       box-shadow: none;
@@ -2651,13 +2531,7 @@
       --type-caption: 0.75rem;
     }
 
-    .app-header {
-      padding: 0 1rem;
-    }
 
-    .close-button {
-      display: none;
-    }
 
     .progress-panel {
       min-height: 3.8rem;
@@ -2823,7 +2697,6 @@
   .whm-app input,
   .whm-app textarea,
 
-  .whm-app .form-progress,
   .whm-app .unit-price,
   .whm-app .unit-description,
   .whm-app .unit-caption,

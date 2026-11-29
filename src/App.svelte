@@ -155,7 +155,7 @@
 
 {#key route}
   {#if root === 'preview'}
-    <Preview {demo} onScenario={setScenario} onStage={setOrderStage} />
+    <Preview {demo} {theme} onScenario={setScenario} onStage={setOrderStage} />
   {:else if root === 'signin'}
     <Auth initialTheme={theme} onCheckSession={() => ({ active: false, biometricEnabled: false })} onRequestOtp={() => ({ ok: true })} onVerifyOtp={(code) => code === '0000' ? { ok: false, message: 'Неверный код' } : { ok: true }} onSaveProfile={updateProfile} onComplete={() => navigate('home')} />
   {:else if root === 'home'}

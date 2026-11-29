@@ -19,7 +19,7 @@ try {
     const { page, errors } = await pageFor('signin');
     await page.evaluate(value => localStorage.setItem('whm-theme', value), theme);
     await page.reload();
-    const logo = page.locator('.welcome header').getByRole('img', { name: 'HIVEBOX.PRO' });
+    const logo = page.locator('.welcome-cover').getByRole('img', { name: 'HIVEBOX.PRO' });
     const logoSource = await logo.getAttribute('src');
     assert.equal(logoSource.includes('full-dark'), theme === 'halloween', 'Welcome logo matches the saved theme');
     await page.getByRole('button', { name: 'Войти', exact: true }).click();
@@ -41,6 +41,7 @@ try {
     await expect.poll(() => homeLogo.evaluate(img => img.currentSrc)).toContain(theme === 'halloween' ? 'wordmark-dark' : 'wordmark-light');
     await page.setViewportSize({ width: 320, height: 780 });
     await expect.poll(() => homeLogo.evaluate(img => img.currentSrc)).toContain('hivebox-symbol');
+    assert.ok(Math.abs((await homeLogo.boundingBox()).width - 50.16) < 0.1, 'The mobile logo is 10% larger');
     assert.deepEqual(errors, []);
     await page.close();
   }
@@ -113,7 +114,7 @@ try {
     await page.getByRole('button', { name: 'Проблема с приложением', exact: false }).click();
     await page.getByRole('button', { name: 'Назад', exact: true }).click();
     await page.getByRole('heading', { name: 'Частые вопросы' }).waitFor();
-    await page.getByRole('link', { name: 'WHM D — Мои вещи', exact: true }).first().click();
+    await page.getByRole('link', { name: 'HIVEBOX.PRO — на главную', exact: true }).click();
     await page.waitForURL('**/#/home');
     assert.deepEqual(errors, []);
     await page.close();

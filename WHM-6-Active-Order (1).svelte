@@ -1,9 +1,9 @@
 <!-- Playground: replace the entire contents of App.svelte with this file. -->
 <script>
   import DialogFrame from '$lib/components/ui/dialog.svelte';
-  import Brand from '$lib/components/Brand.svelte';
+  import AppHeader from './src/components/AppHeader.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
-  import { ArrowRight, Check, ChevronLeft, ChevronRight, CircleHelp, Copy, Download, MapPin, Moon, Package, Phone, RefreshCw, ShoppingBag, Sun, TriangleAlert, Truck, Warehouse, X } from '@lucide/svelte';
+  import { ArrowRight, Check, ChevronRight, CircleHelp, Copy, Download, MapPin, Package, Phone, RefreshCw, ShoppingBag, TriangleAlert, Truck, Warehouse, X } from '@lucide/svelte';
   import { onMount } from 'svelte';
 
   /**
@@ -87,7 +87,7 @@
     onCopyOrderId = (id) => { try { navigator.clipboard?.writeText(id); } catch (error) {} }
   } = $props();
 
-  let theme = $state(initialTheme);
+  let theme = $derived(initialTheme);
   let currentOrder = $state(mergeOrder(live ? { courier: {}, history: [], items: [] } : defaultOrder, order));
   let stale = $state(false);
   let refreshError = $state('');
@@ -142,8 +142,6 @@
       refreshInFlight = false;
     }
   }
-
-  function toggleTheme() { theme = theme === 'halloween' ? 'bumblebee' : 'halloween'; window.dispatchEvent(new CustomEvent('whm-theme-change', { detail: theme })); }
 
   function stepsFor(data) {
     if (data.type === 'return') {
@@ -255,7 +253,6 @@
   }
 
   let courierVehicle = $derived([currentOrder.courier?.vehicle, currentOrder.courier?.plate].filter(Boolean).join(' · '));
-  let dark = $derived(theme === 'halloween');
   let steps = $derived(stepsFor(currentOrder));
   let activeIndex = $derived(steps.indexOf(currentOrder.status));
   let cancelBoundaryIndex = $derived(Math.max(0, currentOrder.cancelledFrom ? steps.indexOf(currentOrder.cancelledFrom) : 0));
@@ -283,21 +280,7 @@
   <div class="glow glow-top" aria-hidden="true"></div>
   <div class="glow glow-bottom" aria-hidden="true"></div>
 
-  <header class="topbar">
-    <button data-slot="button" class="round-button {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Назад" onclick={onBack}>
-      <ChevronLeft aria-hidden="true" />
-    </button>
-    <button class="brand" type="button" aria-label="WHM D — на главный экран" onclick={onHome}>
-      <Brand />
-    </button>
-    <button data-slot="button" class="round-button {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label={dark ? 'Включить светлую тему' : 'Включить тёмную тему'} onclick={toggleTheme}>
-      {#if dark}
-        <Sun aria-hidden="true" />
-      {:else}
-        <Moon aria-hidden="true" />
-      {/if}
-    </button>
-  </header>
+  <AppHeader {theme} {onBack} onBrand={onHome} />
 
   <main class="page-shell order-shell">
       <section data-slot="card" class="hero-panel" aria-live="polite">
@@ -551,17 +534,12 @@
   .glow-top { width: 35rem; height: 35rem; top: -25rem; right: -15rem; background: radial-gradient(circle, color-mix(in oklab, var(--primary) 16%, transparent), transparent 67%); }
   .glow-bottom { width: 30rem; height: 30rem; bottom: -22rem; left: -18rem; background: radial-gradient(circle, color-mix(in oklab, var(--primary) 9%, transparent), transparent 70%); }
 
-  .topbar, .page-shell { width: min(calc(100% - var(--gutter) * 2), var(--max)); margin: 0 auto; }
-  .topbar { height: 4.65rem; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
-  .brand { justify-self: center; display: flex; align-items: center; gap: .55rem; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
+  .page-shell { width: min(calc(100% - var(--gutter) * 2), var(--max)); margin: 0 auto; }
 
 
 
 
-
-  .round-button { width: 2.55rem; height: 2.55rem; display: grid; place-items: center; border: 1px solid var(--border); border-radius: .75rem; background: color-mix(in oklab, var(--panel) 86%, transparent); color: var(--ink); cursor: pointer; }
-  .round-button :global(svg), .refresh :global(svg), .hero-icon :global(svg), .rail :global(svg), .visit-card :global(svg), .item-icon :global(svg), .chevron, .alert :global(svg), .need-help :global(svg), .modal-icon :global(svg), .modal-close :global(svg), .document-button :global(svg), .empty-items :global(svg) { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-  .round-button :global(svg) { width: 1.12rem; }
+  .refresh :global(svg), .hero-icon :global(svg), .rail :global(svg), .visit-card :global(svg), .item-icon :global(svg), .chevron, .alert :global(svg), .need-help :global(svg), .modal-icon :global(svg), .modal-close :global(svg), .document-button :global(svg), .empty-items :global(svg) { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
   .page-shell { padding: 1.05rem 0 2.5rem; }
   .hero-panel { position: relative; padding: 1.15rem; border: 1px solid var(--border); border-radius: 1.15rem; background: linear-gradient(135deg, color-mix(in oklab, var(--panel) 94%, var(--primary)), var(--panel) 55%); box-shadow: 0 12px 34px color-mix(in oklab, #000 7%, transparent); }

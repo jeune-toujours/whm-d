@@ -16,8 +16,22 @@ async function inspect(page, name) {
     const visible = e => rect(e).width > 0 && getComputedStyle(e).visibility !== 'hidden';
     const problems = [];
     if (document.documentElement.scrollWidth > width + 1) problems.push('horizontal page overflow');
-    const appHeader = document.querySelector('.client-layout .whm-app > :is(.app-header, .topbar)');
-    if (appHeader && Math.abs(rect(appHeader).width - width) > 1) problems.push('app header is not full width');
+    const [appHeader, extraHeader] = document.querySelectorAll('.client-layout .app-header');
+    if (!appHeader || extraHeader) problems.push('expected one shared app header');
+    if (appHeader) {
+      const bounds = rect(appHeader);
+      if (Math.abs(bounds.width - width) > 1) problems.push('app header is not full width');
+      if (Math.abs(bounds.height - 72) > 1) problems.push('app header height is inconsistent');
+      for (const control of appHeader.querySelectorAll('button')) {
+        const area = rect(control);
+        if (area.width < 44 || area.height < 44) problems.push('header control falls below 44 px');
+      }
+      const leading = appHeader.firstElementChild;
+      const actions = appHeader.lastElementChild;
+      const progress = appHeader.querySelector('[role="progressbar"]');
+      if (rect(leading).right > rect(actions).left + 1) problems.push('header groups overlap');
+      if (progress && (rect(leading).right > rect(progress).left + 1 || rect(progress).right > rect(actions).left + 1)) problems.push('wizard progress overlaps header controls');
+    }
     for (const button of document.querySelectorAll('button[aria-label]')) {
       if (!/^Назад/.test(button.getAttribute('aria-label')) || !visible(button)) continue;
       const b = rect(button), svg = button.querySelector('svg'), s = svg && rect(svg);
@@ -68,11 +82,14 @@ try {
     const page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));
     for(const [width,height]of viewports){
       await page.setViewportSize({width,height});
-      for(const route of ['home',`item/${fixture.units[0].id}`,'order','intake','return','history','support','profile','subscription','payments','info']){
+      for(const route of ['home',`item/${fixture.units[0].id}`,'order','intake','return','history','support','profile','subscription','payments','info','documents/privacy-policy','preview']){
         await page.goto(`${base}/#/${route}`,{waitUntil:'domcontentloaded'});
         await page.locator('h1').first().waitFor();await inspect(page,`${theme}/${width}x${height}/${route}`);
       }
       if([320,390,768,1440,844].includes(width)){
+        await page.goto(`${base}/#/signin`);
+        await page.getByRole('button', { name:'Войти', exact:true }).click();
+        await inspect(page,`${width}/signin/phone`);
         await page.evaluate(()=>localStorage.removeItem('whm-7-storage-intake-draft'));
         // Navigate away first: the route matrix ends on a different screen today,
         // and this also makes repeated checks independent of an open wizard.

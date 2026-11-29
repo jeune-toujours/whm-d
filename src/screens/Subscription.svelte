@@ -1,8 +1,7 @@
 ﻿<script>
-  import Brand from '$lib/components/Brand.svelte';
+  import AppHeader from '../components/AppHeader.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
   import { ArrowRight, CreditCard, Pause } from '@lucide/svelte';
-  import BackButton from '../components/BackButton.svelte';
   import { formatMoney } from '../demo.js';
 
   let {
@@ -48,10 +47,7 @@
 <svelte:head><title>Оплата хранения · WHM D</title></svelte:head>
 
 <div class:dark={initialTheme === 'halloween'} class="subscription-page">
-  <header class="header">
-    <BackButton {onBack} />
-    <div class="brand"><Brand /></div>
-  </header>
+  <AppHeader theme={initialTheme} {onBack} />
 
   <main class="shell">
     <h1>Оплата хранения</h1>
@@ -117,7 +113,6 @@
       --ink: #f3f0e8;
       --muted: #b2afa5;
     }
-    .header { display: flex; align-items: center; gap: 16px; }
     .shell { padding: 0 24px 48px; }
     h1 { margin: 0 0 8px; font-size: clamp(34px, 5vw, 56px); line-height: 1.1; }
     .intro { margin: 0 0 24px; color: var(--muted); }

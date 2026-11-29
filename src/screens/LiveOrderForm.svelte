@@ -1,6 +1,7 @@
 <script>
+  import AppHeader from '../components/AppHeader.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
-  import { ArrowLeft, ArrowRight, Box, Package, Truck, Check } from '@lucide/svelte';
+  import { ArrowRight, Box, Package, Truck, Check } from '@lucide/svelte';
   import '../live.css';
   let { kind = 'intake', tariffs = [], units = [], warehouses = [], selectedIds = [], initialTheme = 'bumblebee', onSubmit, onBack } = $props();
   let step = $state(0), busy = $state(false), error = $state('');
@@ -32,7 +33,7 @@
 </script>
 <svelte:head><title>{kind === 'intake' ? 'Сдать вещи' : 'Вернуть вещи'} · WHM</title></svelte:head>
 <div class:dark={initialTheme === 'halloween'} class="live-page">
-  <header><button type="button" onclick={onBack} aria-label="Назад"><ArrowLeft /></button><strong>Клиентский интерфейс</strong></header>
+  <AppHeader theme={initialTheme} {onBack} homeHref="" />
   <main class="live-shell"><span class="eyebrow">МОИ ВЕЩИ / {kind === 'intake' ? 'СДАЧА' : 'ВОЗВРАТ'}</span><h1>{kind === 'intake' ? 'Сдать вещи на хранение' : 'Вернуть вещи'}</h1>
     <div class="steps">{#each steps as label, i}<span>{#if i === step}<strong>{i+1}. {label}</strong>{:else}{i+1}. {label}{/if}</span>{/each}</div>
     {#if step === 0}

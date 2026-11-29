@@ -1,8 +1,7 @@
 <script>
-  import Brand from '$lib/components/Brand.svelte';
+  import AppHeader from '../components/AppHeader.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
   import { Check, Copy, ExternalLink, Camera, Video } from '@lucide/svelte';
-  import BackButton from '../components/BackButton.svelte';
   import ProductImage from '../components/ProductImage.svelte';
   import { itemImageSlot, itemPhoto } from '../product-images.js';
   import { formatMoney } from '../demo.js';
@@ -33,11 +32,7 @@
 <svelte:head><title>{item?.title || 'Вещь'} · Клиентский интерфейс</title></svelte:head>
 
 <div class:dark class="detail-page">
-  <header class="header">
-    <BackButton {onBack} />
-    <div class="brand"><Brand /></div>
-    <button class="header-link" type="button" onclick={() => onSupport({ orderId: item?.sourceOrderId, unitId: item?.id })}>Помощь</button>
-  </header>
+  <AppHeader theme={initialTheme} {onBack} supportLabel="Помощь" onSupport={() => onSupport({ orderId: item?.sourceOrderId, unitId: item?.id })} />
 
   <main class="shell">
     <div class="eyebrow">Мои вещи <span>/</span> {displayID}</div>
@@ -118,13 +113,12 @@
   .problem-description { white-space:pre-wrap; }
   .detail-page{--bg:#fff;--surface:#fff;--soft:#f8f8f6;--line:#e8e8e5;--ink:#22221f;--muted:#777873;--yellow:#f5c844;min-height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.5 'Open Sans',sans-serif}
   .detail-page.dark{--bg:#24231f;--surface:#292824;--soft:#313029;--line:#47453d;--ink:#f3f0e8;--muted:#b2afa5;--yellow:#e6aa35}
-  .header{height:76px;max-width:1112px;margin:auto;padding:0 24px;display:flex;align-items:center;gap:16px}.brand{display:flex;align-items:center;gap:8px;min-width:0}.header-link{flex:0 0 auto;margin-left:auto;border:0;background:transparent;color:var(--ink);font-weight:700}
   .shell{max-width:1112px;margin:30px auto 70px;padding:0 24px}.eyebrow{color:var(--muted);font-size:13px}.eyebrow span{padding:0 8px}.title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin:14px 0 28px}.title-row h1{font-size:clamp(30px,4vw,46px);line-height:1.15;letter-spacing:-.04em;margin:0}.title-row p{margin:10px 0 0;color:var(--muted)}.status{flex:0 0 auto;padding:8px 14px;border-radius:100px;background:#e7f5e8;color:#236532;font-size:12px;font-weight:800}.status.archive{background:var(--soft);color:var(--muted)}
   .columns{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:24px}.main-column,.side-column{display:grid;align-content:start;gap:20px}.visual-card{overflow:hidden;border-radius:20px;background:var(--soft);border:1px solid var(--line)}
   .card{padding:24px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}.section-title{display:flex;justify-content:space-between;align-items:center;gap:12px}.section-title h2{margin:0;font-size:19px}.section-title span,.muted,.note{color:var(--muted);font-size:13px}.contents{list-style:none;margin:20px 0;padding:0;display:grid;gap:13px}.contents li{display:flex;align-items:center;gap:11px}.check{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#ffedaa;font-weight:800;font-size:14px;color:#4a3c0b}.note{margin:16px 0 0}.timeline{list-style:none;margin:20px 0 0;padding:0}.timeline li{display:flex;gap:16px;position:relative;padding-bottom:23px}.timeline li:last-child{padding-bottom:0}.timeline li:not(:last-child):before{content:'';position:absolute;left:8px;top:20px;bottom:1px;width:2px;background:var(--line)}.dot{width:18px;height:18px;flex:0 0 18px;border:5px solid var(--yellow);border-radius:50%}.timeline strong,.timeline small{display:block}.timeline small{color:var(--muted);margin-top:3px}
   .media-list{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:17px}.media-list>div{border:1px dashed var(--line);background:var(--soft);border-radius:10px;padding:16px;display:grid;gap:4px}.media-list :global(svg){width:20px;height:20px;color:var(--muted)}.media-list strong{font-size:13px}.media-list small{font-size:11px;color:var(--muted)}
   dl{margin:20px 0 0}dl>div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}dt{color:var(--muted)}dd{margin:0;text-align:right;font-weight:700}.copy{display:inline-flex;align-items:center;gap:5px;padding:0;border:0;background:none;color:var(--ink);font-weight:700}.price{display:flex;justify-content:space-between;align-items:end;gap:8px;margin:22px 0}.price span{font-size:13px;color:var(--muted)}.price strong{font-size:23px;white-space:nowrap}.price small{font-size:12px;font-weight:500;color:var(--muted)}.primary,.secondary{width:100%;min-height:52px;border-radius:10px;font-weight:800}.primary{display:flex;align-items:center;justify-content:space-between;padding:0 18px;border:0;background:var(--yellow);color:#171717}.secondary{border:1px solid var(--line);background:var(--surface);color:var(--ink)}.text-link{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--ink);font-weight:700;text-align:left;padding:4px 0}.warning{padding:12px;border-radius:9px;background:#fff1d4;color:#7b4b00;font-size:13px}
-  @media(max-width:760px){.header{height:66px;padding:0 16px}.shell{margin:18px auto 45px;padding:0 16px}.title-row{display:block}.title-row .status{display:inline-block;margin-top:15px}.columns{grid-template-columns:1fr}.side-column{grid-row:1}.summary{order:2}.media-list{grid-template-columns:1fr}}
+  @media(max-width:760px){.shell{margin:18px auto 45px;padding:0 16px}.title-row{display:block}.title-row .status{display:inline-block;margin-top:15px}.columns{grid-template-columns:1fr}.side-column{grid-row:1}.summary{order:2}.media-list{grid-template-columns:1fr}}
   .eyebrow, .title-row h1, .title-row p, .contents li { overflow-wrap:anywhere; }
   dl dt { min-width:0; }
   dl dd { min-width:0; max-width:65%; overflow-wrap:anywhere; }

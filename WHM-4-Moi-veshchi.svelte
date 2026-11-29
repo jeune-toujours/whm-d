@@ -232,7 +232,7 @@
 
   <header class="app-header">
     <div class="brand" aria-label="Клиентский интерфейс">
-      <Brand />
+      <Brand wordmark dark={isDark} />
     </div>
 
     <div class="header-actions">

@@ -90,14 +90,24 @@ export const inventoryEndpoints = [
         throw new DomainError(409, 'CHECK_CLOSED', 'Результат уже зафиксирован и не может быть перезаписан.')
       }
       if (session.status !== 'in_progress') throw new DomainError(409, 'INVENTORY_CLOSED', 'Инвентаризация завершена.')
+      if (data.confirmed !== true) throw new DomainError(400, 'CHECK_CONFIRMATION_REQUIRED', 'Подтвердите фактическую проверку ячейки.')
+      const expectedItems = expected(check)
+      if (!Array.isArray(data.missingItemIDs) || data.missingItemIDs.length > expectedItems.length) {
+        throw new DomainError(400, 'INVALID_ITEM_DECISIONS', 'Отметьте результат по каждой ожидаемой вещи.')
+      }
+      const declaredMissing = new Set<string>(data.missingItemIDs.map((itemID: unknown) => uuid(itemID).toLowerCase()))
       const reused = await req.payload.find({ collection: 'inventory-session-cells', req, overrideAccess: true, limit: 1, depth: 0, where: { checkKey: { equals: key } } })
       if (reused.docs.length) throw new DomainError(409, 'KEY_REUSED', 'Ключ уже использован для другой проверки.')
       const cellID = relationID(check.cell)
       const [current, known] = await Promise.all([
         req.payload.find({ collection: 'storage-items', req, overrideAccess: true, depth: 0, pagination: false, where: { and: [{ cell: { equals: cellID } }, { status: { not_equals: 'returned' } }] } }),
-        codes.length ? req.payload.find({ collection: 'storage-items', req, overrideAccess: true, depth: 0, pagination: false, where: { or: [{ barcode: { in: codes } }, { internalID: { in: codes } }, ...(expected(check).length ? [{ id: { in: expected(check).map(item => item.id) } }] : [])] } }) : Promise.resolve({ docs: [] }),
+        codes.length ? req.payload.find({ collection: 'storage-items', req, overrideAccess: true, depth: 0, pagination: false, where: { or: [{ barcode: { in: codes } }, { internalID: { in: codes } }, ...(expectedItems.length ? [{ id: { in: expectedItems.map(item => item.id) } }] : [])] } }) : Promise.resolve({ docs: [] }),
       ])
-      const result = reconcileInventory(cellID, expected(check), codes, known.docs.map(snapshot), checks.flatMap(expected))
+      const result = reconcileInventory(cellID, expectedItems, codes, known.docs.map(snapshot), checks.flatMap(expected))
+      const actualMissing = result.discrepancies.filter(discrepancy => discrepancy.type === 'missing').map(discrepancy => discrepancy.itemID!)
+      if (declaredMissing.size !== data.missingItemIDs.length || declaredMissing.size !== actualMissing.length || actualMissing.some(itemID => !declaredMissing.has(itemID))) {
+        throw new DomainError(400, 'INVALID_ITEM_DECISIONS', 'Проверьте отметки: каждая ожидаемая вещь должна быть найдена или явно отмечена как отсутствующая.')
+      }
       if (result.discrepancies.length && !comment) throw new DomainError(400, 'COMMENT_REQUIRED', 'Опишите расхождение в комментарии.')
       await req.payload.update({ collection: 'inventory-session-cells', id: checkID, req, overrideAccess: true, data: { status: result.discrepancies.length ? 'discrepancy' : 'matched', observedCodes: codes, observedItems: result.actual, discrepancies: result.discrepancies, accountingAtCheck: current.docs.map(snapshot), accountingChanged: accountingChanged(expected(check), current.docs.map(snapshot)), comment, checkedBy: req.user!.id, checkedByName: actorName(req), checkedAt: new Date().toISOString(), checkKey: key, checkHash: hash } })
       const updated = await rows(req, id), checkedCount = updated.filter(row => row.status !== 'pending').length, discrepancyCount = updated.filter(row => row.status === 'discrepancy').length

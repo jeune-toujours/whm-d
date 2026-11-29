@@ -3,6 +3,8 @@ import { simulationsEnabled } from './simulations'
 type LiveSmsProvider = { name: 'sms-gorod'; apiKey: string; sender: string }
   | { name: 'sms-ru'; apiKey: string }
 
+type SmsMessage = { text: string; link?: string }
+
 type SmsResult = { status: 'completed'; externalID?: string }
   | { status: 'failed'; errorCode: string }
 
@@ -15,7 +17,12 @@ export function otpSmsProvider(phone: string): LiveSmsProvider | { name: 'simula
   return !simulate && smsRuKey ? { name: 'sms-ru', apiKey: smsRuKey } : null
 }
 
-export function otpSmsText(purpose: 'login' | 'phone-change', code: string, clientUrl = process.env.CLIENT_URL || process.env.APP_URL || '') {
+export function otpSmsMessage(
+  provider: LiveSmsProvider['name'],
+  purpose: 'login' | 'phone-change',
+  code: string,
+  clientUrl = process.env.CLIENT_URL || process.env.APP_URL || '',
+): SmsMessage {
   let cabinet: URL
   try {
     cabinet = new URL(clientUrl)
@@ -23,12 +30,14 @@ export function otpSmsText(purpose: 'login' | 'phone-change', code: string, clie
     throw new Error('SMS_CABINET_URL_NOT_CONFIGURED')
   }
   if (!['https:', 'http:'].includes(cabinet.protocol) || !cabinet.hostname) throw new Error('SMS_CABINET_URL_NOT_CONFIGURED')
-  return purpose === 'login'
-    ? `Вход в личный кабинет ${cabinet.origin}. Код ${code}`
-    : `Смена номера в кабинете ${cabinet.origin}. Код ${code}`
+  if (provider === 'sms-gorod' && purpose === 'login') {
+    return { text: `Ваш код для авторизации: ${code} #shorturl#`, link: cabinet.origin }
+  }
+  const purposeText = purpose === 'login' ? 'Вход в личный кабинет' : 'Смена номера в кабинете'
+  return { text: `${purposeText} ${cabinet.origin}. Код ${code}` }
 }
 
-export async function sendOtpSms(provider: LiveSmsProvider, phone: string, message: string, expiresAt: number): Promise<SmsResult> {
+export async function sendOtpSms(provider: LiveSmsProvider, phone: string, message: SmsMessage, expiresAt: number): Promise<SmsResult> {
   const recipient = phone.slice(1)
   let response: Response
   try {
@@ -39,12 +48,12 @@ export async function sendOtpSms(provider: LiveSmsProvider, phone: string, messa
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           apiKey: provider.apiKey,
-          sms: [{ channel: 'char', sender: provider.sender, phone: recipient, text: message, expiredAt: Math.floor(expiresAt / 1000) }],
+          sms: [{ channel: 'char', sender: provider.sender, phone: recipient, ...message, expiredAt: Math.floor(expiresAt / 1000) }],
         }),
       })
       : await fetch('https://sms.ru/sms/send', {
         ...options,
-        body: new URLSearchParams({ api_id: provider.apiKey, to: recipient, msg: message, json: '1' }),
+        body: new URLSearchParams({ api_id: provider.apiKey, to: recipient, msg: message.text, json: '1' }),
       })
   } catch {
     return { status: 'failed', errorCode: 'SMS_UNCONFIRMED' }

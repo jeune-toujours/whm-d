@@ -4,7 +4,7 @@ import { developerEmailSettings, sendDeveloperEmail } from './email'
 import { transaction } from './http'
 import { digest, otpCode, stagingCode } from './otp'
 import { simulationsEnabled } from './simulations'
-import { otpSmsProvider, otpSmsText, sendOtpSms } from './sms'
+import { otpSmsMessage, otpSmsProvider, sendOtpSms } from './sms'
 
 export const sendOTP: TaskConfig<'send-otp'> = {
   slug: 'send-otp', retries: 2,
@@ -25,12 +25,12 @@ export const sendOTP: TaskConfig<'send-otp'> = {
       if (digest(`${challenge.id}:${code}`) !== challenge.hash) throw new Error('OTP configuration changed')
       const simulated = provider.name === 'simulation-sms'
       const purpose = challenge.phoneKey === digest(`phone:${input.phone}`) ? 'login' : 'phone-change'
-      const message = simulated ? '' : otpSmsText(purpose, code)
+      const message = provider.name === 'simulation-sms' ? null : otpSmsMessage(provider.name, purpose, code)
       const event = await req.payload.create({
         collection: 'integration-events', req, overrideAccess: true,
         data: { key, provider: provider.name, status: simulated ? 'completed' : 'pending', entityID: challenge.id },
       })
-      return simulated ? { sent: true } : { eventID: event.id, message, expiresAt }
+      return message ? { eventID: event.id, message, expiresAt } : { sent: true }
     })
     if ('sent' in attempt || provider.name === 'simulation-sms') return { output: { sent: attempt.sent ?? false } }
 

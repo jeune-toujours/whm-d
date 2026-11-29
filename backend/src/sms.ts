@@ -15,9 +15,21 @@ export function otpSmsProvider(phone: string): LiveSmsProvider | { name: 'simula
   return !simulate && smsRuKey ? { name: 'sms-ru', apiKey: smsRuKey } : null
 }
 
-export async function sendOtpSms(provider: LiveSmsProvider, phone: string, code: string, expiresAt: number): Promise<SmsResult> {
+export function otpSmsText(purpose: 'login' | 'phone-change', code: string, clientUrl = process.env.CLIENT_URL || process.env.APP_URL || '') {
+  let cabinet: URL
+  try {
+    cabinet = new URL(clientUrl)
+  } catch {
+    throw new Error('SMS_CABINET_URL_NOT_CONFIGURED')
+  }
+  if (!['https:', 'http:'].includes(cabinet.protocol) || !cabinet.hostname) throw new Error('SMS_CABINET_URL_NOT_CONFIGURED')
+  return purpose === 'login'
+    ? `Вход в личный кабинет ${cabinet.origin}. Код ${code}`
+    : `Смена номера в кабинете ${cabinet.origin}. Код ${code}`
+}
+
+export async function sendOtpSms(provider: LiveSmsProvider, phone: string, message: string, expiresAt: number): Promise<SmsResult> {
   const recipient = phone.slice(1)
-  const message = `Код подтверждения WHM: ${code}`
   let response: Response
   try {
     const options = { method: 'POST', redirect: 'error' as const, signal: AbortSignal.timeout(10_000) }

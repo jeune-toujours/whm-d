@@ -215,7 +215,7 @@ export const workflowEndpoints = [
       const ticket = await req.payload.create({ collection: 'support-tickets', req, overrideAccess: true, data: { owner: user.id, type: data.type, subject: message.slice(0, 100), status: 'submitted', order: order?.id, item: item?.id, attachments, idempotencyKey: key, details: { requestHash, route: data.type === 'technical' ? 'developer-email' : 'backoffice', section: text(data.section, 100), appVersion: text(data.appVersion, 100), platform: text(data.platform, 200) } } })
       await req.payload.create({ collection: 'support-messages', req, overrideAccess: true, data: { owner: user.id, ticket: ticket.id, author: user.id, authorRole: 'client', text: message } })
       if (data.type === 'technical') await req.payload.jobs.queue({ task: 'developer-email', input: { ticketID: ticket.id }, req })
-      return { ok: true, ticketId: ticket.id, expectedResponse: data.type === 'technical' ? 'Обращение направлено в тестовый inbox разработчика. Реальное email не отправляется.' : 'Инцидент принят. Срок ответа ещё не установлен.' }
+      return { ok: true, ticketId: ticket.id, expectedResponse: data.type === 'technical' ? 'Техническое обращение принято.' : 'Инцидент принят. Срок ответа ещё не установлен.' }
     }))
   }),
   endpoint('/v1/support/:id/reply', 'post', async req => {

@@ -1,5 +1,7 @@
 <script>
   import AppFooter from './components/AppFooter.svelte';
+  import BottomNav from './components/BottomNav.svelte';
+  import { documents } from './documents.js';
   import { applyTheme } from '$lib/theme.js';
   import PaymentDialog from './components/PaymentDialog.svelte';
   import { onMount, setContext } from 'svelte';
@@ -29,11 +31,13 @@
   setContext(productImagesContext, () => productImages);
   let chosen = $state([]), supportContext = $state(null), supportType = $state(null);
   let info = $state({ title:'Информация', description:'', back:'home' });
+  let documentBackRoute = '';
   let checkoutConfig = $state(null), paymentDialog = $state(null), archivedItem = $state(null), itemBackRoute = $state('home');
   const uploadedFiles = new WeakMap();
   let pendingPhone = '', refreshing = false;
   $effect(() => applyTheme(theme));
   let root = $derived(route.split('/')[0]), routeID = $derived(route.split('/')[1] || '');
+  let documentPage = $derived(root === 'documents' ? documents.find(({ slug }) => slug === routeID) : undefined);
   let item = $derived(archivedItem?.id === routeID ? archivedItem : data.units.find(u => u.id === routeID));
   let order = $derived(data.orders.find(o => o.id === routeID));
   let storedCount = $derived(data.units.filter(u => ['stored','reserved','picked'].includes(u.status)).length);
@@ -74,10 +78,16 @@
   onMount(() => {
     void safe(() => api('/v1/product-images')).then(result => { if (result.images) productImages = result.images; });
     try { const value = localStorage.getItem('whm-theme'); if (['bumblebee','halloween'].includes(value)) theme = value; } catch {}
-    const routeChanged = () => { const next = currentRoute(); if (next === 'support/help' && root !== 'support') supportBackRoute = route; route = next; window.scrollTo({ top:0, behavior:'instant' }); };
+    const routeChanged = () => {
+      const next = currentRoute();
+      if (next === 'support/help' && root !== 'support') supportBackRoute = route;
+      if (next.startsWith('documents/') && root !== 'documents') documentBackRoute = route;
+      route = next;
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    };
     const themeChanged = event => { if (['bumblebee','halloween'].includes(event.detail)) { theme = event.detail; try { localStorage.setItem('whm-theme', theme); } catch {} } };
     window.addEventListener('hashchange', routeChanged); window.addEventListener('whm-theme-change', themeChanged);
-    void (async () => { const me = await safe(() => api('/me')); if (me.ok !== false) { authenticated = true; await safe(refresh); if (root === 'signin') navigate('home'); } else if (me.code === 'UNAUTHENTICATED') navigate('signin'); else error = me.message; loading = false; })();
+    void (async () => { const me = await safe(() => api('/me')); if (me.ok !== false) { authenticated = true; await safe(refresh); if (root === 'signin') navigate('home'); } else if (me.code === 'UNAUTHENTICATED') { if (root !== 'documents') navigate('signin'); } else error = me.message; loading = false; })();
     const timer = setInterval(() => { if (authenticated && !document.hidden) void safe(refresh); }, 8000);
     return () => { clearInterval(timer); window.removeEventListener('hashchange', routeChanged); window.removeEventListener('whm-theme-change', themeChanged); };
   });
@@ -135,8 +145,9 @@
 {#if loading}<div class:dark={theme === 'halloween'} class="live-page"><main class="live-shell"><p role="status">Подключаемся к WHM…</p></main></div>
 {:else}
   {#key root === 'history' ? 'history' : route}
-    {#if root === 'info'}<InfoScreen initialTheme={theme} live={true} title={info.title} description={info.description} onBack={() => navigate(info.back)} />
-    {:else if !authenticated || root === 'signin'}<Auth initialTheme={theme} otpLength={6} simulation={true} onCheckSession={() => ({ active:authenticated, biometricEnabled:false })} onRequestOtp={phone => safe(() => api('/auth/request-otp', { phone }))} onVerifyOtp={verified} onSaveProfile={saveProfile} onComplete={authComplete} onOpenTerms={() => infoScreen('Публичная оферта', legal, 'signin')} onOpenPrivacy={() => infoScreen('Политика конфиденциальности', legal, 'signin')} />
+    {#if documentPage}<InfoScreen initialTheme={theme} live={true} title={documentPage.title} description="Документ готовится к публикации." onBack={() => navigate(documentBackRoute || (authenticated ? 'home' : 'signin'))} />
+    {:else if root === 'info'}<InfoScreen initialTheme={theme} live={true} title={info.title} description={info.description} onBack={() => navigate(info.back)} />
+    {:else if !authenticated || root === 'signin'}<Auth initialTheme={theme} otpLength={6} simulation={true} onCheckSession={() => ({ active:authenticated, biometricEnabled:false })} onRequestOtp={phone => safe(() => api('/auth/request-otp', { phone }))} onVerifyOtp={verified} onSaveProfile={saveProfile} onComplete={authComplete} />
     {:else if root === 'home'}<Home initialTheme={theme} userName={data.profile.firstName} liveDashboard={homeDashboard} onLoadDashboard={refreshHome} onOpenItem={u => openItem(u)} onGoToHandover={() => navigate('intake')} onGoToReturn={() => openReturn()} onQuickReturn={u => openReturn([u.id])} onOpenActiveOrder={openOrder} onOpenActiveOrdersList={() => navigate('orders')} onOpenHistory={() => navigate('history')} onOpenProfile={() => navigate('profile')} onOpenSupport={() => openSupport()} />
     {:else if root === 'intake' && checkoutConfig}<Intake live={true} config={checkoutConfig} suggestAddress={checkoutConfig.addressSuggestions ? suggestAddress : undefined} catalog={data.tariffs.filter(t=>t.kind==='storage')} initialTheme={theme} insuranceRate={checkoutConfig.insuranceRate} insuranceMinPremium={checkoutConfig.insuranceMinPremium} customerName={data.profile.firstName} savedAddress="" savedPhone={data.profile.phone} draftKey={`whm-intake:${data.userID}`} demoMode={false} startAtService={true} onCalculateOrder={v=>quoteWizard('intake',v)} onCreateOrder={v=>createWizard('intake',v)} onNavigateOrder={v=>openOrder(v.orderId)} onNavigateHome={()=>navigate('home')} onOversizeRequest={v=>submitTicket('incident',{ operationKey:crypto.randomUUID(),description:'Индивидуальный расчёт негабарита: '+v.description,attachments:v.file?[{file:v.file}]:[] })} onOpenTerms={()=>infoScreen('Условия хранения',legal,'intake')}/>
     {:else if root === 'return' && checkoutConfig}<ReturnItems live={true} config={checkoutConfig} suggestAddress={checkoutConfig.addressSuggestions ? suggestAddress : undefined} storageUnits={data.units.filter(u=>['stored','reserved','picked'].includes(u.status))} initialSelectedIds={chosen} initialTheme={theme} savedAddress="" savedPhone={data.profile.phone} currentMonthlyPrice={data.profile.monthlyPrice} draftKey={`whm-return:${data.userID}`} onCalculateReturn={async v=>{const r=await quoteWizard('return',v);return r.ok===false?r:{...r,deliveryPrice:r.quote.deliveryPrice};}} onCreateReturn={v=>createWizard('return',v)} onSupport={openSupport} onNavigateToOrder={v=>openOrder(v.orderId)} onNavigateHome={()=>navigate('home')} onExit={()=>navigate('home')}/>
@@ -152,7 +163,10 @@
     {:else if root === 'subscription'}<Subscription profile={data.profile} simulation={true} unitCount={storedCount} hasActiveOrder={data.activeOrders.length > 0} initialTheme={theme} onBack={() => navigate('profile')} onPause={pauseSubscription} onOpenPayments={() => navigate('history/payments')} />
     {:else}<InfoScreen initialTheme={theme} live={true} image="error-404" title="Экран не найден" description="Вернитесь на главную страницу." onBack={() => navigate('home')} />{/if}
   {/key}
-{#if authenticated && !['signin', 'intake', 'return', 'checkout'].includes(root)}<AppFooter current={root} />{/if}
+{#if !['intake', 'return', 'checkout'].includes(root)}
+  <AppFooter />
+  {#if authenticated && root !== 'signin'}<BottomNav current={root} />{/if}
+{/if}
 {/if}
 </div>
 <style>

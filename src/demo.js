@@ -90,8 +90,13 @@ export function profileFrom(demo) {
   };
 }
 
+function demoVisit(date, slot) {
+  const visit = new Date(`${date}T${slot?.slice(0, 5)}:00+03:00`);
+  return Number.isNaN(visit.getTime()) ? new Date(Date.now() + 3 * 24 * 60 * 60 * 1000) : visit;
+}
+
 export function orderFromIntake(id, payload, demo) {
-  const visit = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+  const visit = demoVisit(payload.logistics?.date, payload.logistics?.slot);
   return {
     id, type: 'storage', fulfillment: payload.deliveryMode === 'self' ? 'pickup' : 'courier',
     status: payload.deliveryMode === 'self' ? 'warehouse_visit' : 'created',
@@ -107,7 +112,7 @@ export function orderFromIntake(id, payload, demo) {
 }
 
 export function orderFromReturn(id, payload, demo) {
-  const visit = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+  const visit = demoVisit(payload.delivery?.date, payload.delivery?.slot);
   return {
     id, type: 'return', fulfillment: payload.method === 'courier' ? 'courier' : 'pickup', status: 'created',
     visitAt: visit.toISOString(), visitWindow: payload.delivery?.slot || '15:00–17:00',

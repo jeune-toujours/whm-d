@@ -23,6 +23,7 @@
   height={usePhoto ? photo.height || undefined : useOverride ? override.height : fallback.height}
   {alt}
   loading={eager ? 'eager' : 'lazy'}
+  fetchpriority={eager ? 'high' : 'auto'}
   decoding="async"
   onerror={() => {
     if (usePhoto) failedPhoto = photoURL;

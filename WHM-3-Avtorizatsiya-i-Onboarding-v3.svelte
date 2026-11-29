@@ -18,7 +18,6 @@
    * - onVerifyOtp(code, phone, mode)  -> { ok, message? }
    * - onSaveProfile(data)             -> { ok, message? }
    * - onBiometricAuth()               -> { ok, message? }
-   * - onOpenTerms() / onOpenPrivacy()
    * - onComplete()                    -> WHM-4
    */
 
@@ -82,8 +81,6 @@
     onVerifyOtp = defaultVerifyOtp,
     onSaveProfile = defaultSaveProfile,
     onBiometricAuth = defaultBiometricAuth,
-    onOpenTerms = () => {},
-    onOpenPrivacy = () => {},
     onComplete = () => {}
   } = $props();
 
@@ -417,13 +414,8 @@
         <h1>Хранение личных вещей — просто и удобно</h1>
         <div class="welcome-actions">
           <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={startRegister}>Начать хранение</button>
-          <button data-slot="button" class="link-button standalone {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={startLogin}>Войти</button>
+          <button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={startLogin}>Войти</button>
         </div>
-        <p class="legal-links">
-          <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={onOpenPrivacy}>Политика конфиденциальности</button>
-          ·
-          <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={onOpenTerms}>Условия использования</button>
-        </p>
       </div>
 
     {:else if screen === 'phone'}
@@ -677,7 +669,6 @@
   .hero-glyph :global(svg) { width: 2.1rem; fill: none; stroke: currentColor; stroke-width: 1.6; }
   .welcome h1 { margin: 0; font-size: var(--type-h1); line-height: 1.13; font-weight: 810; letter-spacing: -0.02em; text-wrap: balance; }
   .welcome-actions { width: 100%; margin-top: 0.5rem; display: grid; gap: 0.75rem; }
-  .legal-links { margin-top: auto; padding-top: 1.5rem; color: var(--faint-content); font-size: var(--type-caption); display: flex; gap: 0.4rem; justify-content: center; flex-wrap: wrap; }
 
   .page-heading h1 { margin: 0; font-size: var(--type-h1); font-weight: 800; letter-spacing: -0.02em; }
   .page-heading p { margin: 0.5rem 0 1.75rem; color: var(--soft-content); }

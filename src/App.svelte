@@ -1,5 +1,7 @@
 <script>
   import AppFooter from './components/AppFooter.svelte';
+  import BottomNav from './components/BottomNav.svelte';
+  import { documents } from './documents.js';
   import { initialFaq } from './faq.js';
   import { applyTheme } from '$lib/theme.js';
   import LiveApp from './LiveApp.svelte';
@@ -36,16 +38,24 @@
   let infoTitle = $state('Документ');
   let infoDescription = $state('Информация пока недоступна в демонстрационном контуре.');
   let infoBackRoute = $state('home');
+  let documentBackRoute = $state('signin');
   let theme = $state('bumblebee');
 
   $effect(() => { if (demoMode) applyTheme(theme); });
 
   let root = $derived(route.split('/')[0]);
+  let documentPage = $derived(root === 'documents' ? documents.find(({ slug }) => route === `documents/${slug}`) : undefined);
   let routeItemId = $derived(route.startsWith('item/') ? route.split('/')[1] : '');
   let item = $derived(selectedItem?.id === routeItemId ? selectedItem : demo.units.find(unit => unit.id === routeItemId));
 
   onMount(() => {
-    const syncRoute = () => { const next = currentRoute(); if (next === 'support/help' && root !== 'support') supportBackRoute = route; route = next; window.scrollTo({ top: 0, behavior: 'instant' }); };
+    const syncRoute = () => {
+      const next = currentRoute();
+      if (next === 'support/help' && root !== 'support') supportBackRoute = route;
+      if (next.startsWith('documents/') && root !== 'documents') documentBackRoute = route;
+      route = next;
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    };
     const syncTheme = (event) => {
       if (event.detail === 'bumblebee' || event.detail === 'halloween') {
         theme = event.detail;
@@ -147,7 +157,7 @@
   {#if root === 'preview'}
     <Preview {demo} onScenario={setScenario} onStage={setOrderStage} />
   {:else if root === 'signin'}
-    <Auth initialTheme={theme} onCheckSession={() => ({ active: false, biometricEnabled: false })} onRequestOtp={() => ({ ok: true })} onVerifyOtp={(code) => code === '0000' ? { ok: false, message: 'Неверный код' } : { ok: true }} onSaveProfile={updateProfile} onOpenTerms={() => openInfo('Публичная оферта', 'Текст оферты ещё не утверждён. В демо-контуре не заключаются договоры и не проводятся платежи.', 'signin')} onOpenPrivacy={() => openInfo('Политика конфиденциальности', 'Текст политики ещё не утверждён. Демо-контур не отправляет введённые данные на сервер.', 'signin')} onComplete={() => navigate('home')} />
+    <Auth initialTheme={theme} onCheckSession={() => ({ active: false, biometricEnabled: false })} onRequestOtp={() => ({ ok: true })} onVerifyOtp={(code) => code === '0000' ? { ok: false, message: 'Неверный код' } : { ok: true }} onSaveProfile={updateProfile} onComplete={() => navigate('home')} />
   {:else if root === 'home'}
     <Home initialTheme={theme} userName={demo.profile.firstName} onLoadDashboard={() => dashboardFrom(demo)} onOpenItem={(unit) => openItem(unit, 'home')} onGoToHandover={() => navigate('intake')} onGoToReturn={() => openReturn()} onQuickReturn={(unit) => openReturn([unit.id])} onOpenActiveOrder={() => navigate('order')} onOpenActiveOrdersList={() => navigate('order')} onOpenHistory={() => navigate('history')} onOpenProfile={() => navigate('profile')} onOpenSupport={() => openSupport()} />
   {:else if root === 'item'}
@@ -170,11 +180,16 @@
     <Payments payments={demo.profile.recentPayments} initialTheme={theme} onBack={() => navigate('profile')} onReceipt={() => openInfo('Чек', 'Фискальный чек недоступен в демо-контуре. Реальные платежи не проводятся.', 'payments')} />
   {:else if root === 'info'}
     <InfoScreen initialTheme={theme} title={infoTitle} description={infoDescription} onBack={() => navigate(infoBackRoute)} />
+  {:else if documentPage}
+    <InfoScreen initialTheme={theme} title={documentPage.title} description="Документ готовится к публикации." onBack={() => navigate(documentBackRoute)} />
   {:else}
     <InfoScreen initialTheme={theme} image="error-404" title="Экран не найден" description="Вернитесь на главную страницу." onBack={() => navigate('home')} />
   {/if}
 {/key}
-{#if !['signin', 'intake', 'return', 'checkout'].includes(root)}<AppFooter current={root} />{/if}
+{#if !['intake', 'return', 'checkout'].includes(root)}
+  <AppFooter />
+  {#if root !== 'signin' && !(root === 'documents' && documentBackRoute === 'signin')}<BottomNav current={root} />{/if}
+{/if}
 
 </div>
 {/if}

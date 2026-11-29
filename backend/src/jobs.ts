@@ -1,8 +1,10 @@
 import type { TaskConfig } from 'payload'
+import { relationID } from './domain'
+import { developerEmailSettings, sendDeveloperEmail } from './email'
 import { transaction } from './http'
 import { digest, otpCode, stagingCode } from './otp'
 import { simulationsEnabled } from './simulations'
-import { otpSmsProvider, sendOtpSms } from './sms'
+import { otpSmsProvider, otpSmsText, sendOtpSms } from './sms'
 
 export const sendOTP: TaskConfig<'send-otp'> = {
   slug: 'send-otp', retries: 2,
@@ -22,16 +24,18 @@ export const sendOTP: TaskConfig<'send-otp'> = {
       const code = stagingCode(input.phone) || otpCode(challenge.id, input.phone)
       if (digest(`${challenge.id}:${code}`) !== challenge.hash) throw new Error('OTP configuration changed')
       const simulated = provider.name === 'simulation-sms'
+      const purpose = challenge.phoneKey === digest(`phone:${input.phone}`) ? 'login' : 'phone-change'
+      const message = simulated ? '' : otpSmsText(purpose, code)
       const event = await req.payload.create({
         collection: 'integration-events', req, overrideAccess: true,
         data: { key, provider: provider.name, status: simulated ? 'completed' : 'pending', entityID: challenge.id },
       })
-      return simulated ? { sent: true } : { eventID: event.id, code, expiresAt }
+      return simulated ? { sent: true } : { eventID: event.id, message, expiresAt }
     })
     if ('sent' in attempt || provider.name === 'simulation-sms') return { output: { sent: attempt.sent ?? false } }
 
     // The reservation is committed before sending. A retry cannot resend an SMS whose receipt is uncertain.
-    const result = await sendOtpSms(provider, input.phone, attempt.code, attempt.expiresAt)
+    const result = await sendOtpSms(provider, input.phone, attempt.message, attempt.expiresAt)
     await req.payload.update({ collection: 'integration-events', id: attempt.eventID, req, overrideAccess: true, data: result })
     return { output: { sent: result.status === 'completed' } }
   },
@@ -42,10 +46,32 @@ export const developerEmail: TaskConfig<'developer-email'> = {
   inputSchema: [{ name: 'ticketID', type: 'text', required: true }, { name: 'messageID', type: 'text' }],
   outputSchema: [{ name: 'sent', type: 'checkbox', required: true }],
   handler: async ({ input, req }) => {
-    if (!simulationsEnabled()) throw new Error('Developer email provider is not configured')
+    const settings = developerEmailSettings()
+    if (!settings && !simulationsEnabled()) throw new Error('SMTP_NOT_CONFIGURED')
     const key = `developer-email:${input.ticketID}:${input.messageID || 'initial'}`
-    const old = await req.payload.find({ collection: 'integration-events', req, overrideAccess: true, limit: 1, where: { key: { equals: key } } })
-    if (!old.totalDocs) await req.payload.create({ collection: 'integration-events', req, overrideAccess: true, data: { key, provider: 'simulation-developer-email', entityID: input.ticketID, status: 'completed' } })
-    return { output: { sent: true } }
+    const attempt = await transaction(req, [key], async () => {
+      const access = { req, overrideAccess: true, depth: 0 }
+      const [seen] = (await req.payload.find({ collection: 'integration-events', ...access, limit: 1, where: { key: { equals: key } } })).docs
+      if (seen) return { sent: seen.status === 'completed' }
+
+      const ticket = await req.payload.findByID({ collection: 'support-tickets', id: input.ticketID, ...access })
+      if (ticket.type !== 'technical') throw new Error('INVALID_DEVELOPER_EMAIL_TICKET')
+      const message = input.messageID
+        ? await req.payload.findByID({ collection: 'support-messages', id: input.messageID, ...access })
+        : (await req.payload.find({ collection: 'support-messages', ...access, limit: 1, sort: 'createdAt', where: { ticket: { equals: ticket.id } } })).docs[0]
+      if (!message || relationID(message.ticket) !== ticket.id || message.authorRole !== 'client') throw new Error('INVALID_DEVELOPER_EMAIL_MESSAGE')
+
+      const event = await req.payload.create({
+        collection: 'integration-events', ...access,
+        data: { key, provider: settings ? 'selectel-smtp' : 'simulation-developer-email', status: settings ? 'pending' : 'completed', entityID: ticket.id },
+      })
+      return settings ? { eventID: event.id, text: message.text } : { sent: true }
+    })
+    if ('sent' in attempt || !settings) return { output: { sent: attempt.sent ?? false } }
+
+    const subject = input.messageID ? 'WHM · Дополнение к техническому обращению' : 'WHM · Новое техническое обращение'
+    const result = await sendDeveloperEmail(settings, subject, `Номер обращения ${input.ticketID}\n\n${attempt.text}`)
+    await req.payload.update({ collection: 'integration-events', id: attempt.eventID, req, overrideAccess: true, data: result })
+    return { output: { sent: result.status === 'completed' } }
   },
 }

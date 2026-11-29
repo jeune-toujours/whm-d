@@ -5,29 +5,30 @@ import { normalizePhone, DomainError, text } from './domain'
 import { endpoint, body, json, transaction, clientUser } from './http'
 import { userOf } from './access'
 import { simulationsEnabled } from './simulations'
+import { otpSmsProvider } from './sms'
 
 export const digest = (value: string) => createHmac('sha256', process.env.PAYLOAD_SECRET!).update(value).digest('hex')
-export const otpCode = (id: string) => String(parseInt(digest(`otp-code:${id}`).slice(0, 12), 16) % 1_000_000).padStart(6, '0')
-export const stagingCode = (phone: string) => process.env.APP_ENV === 'staging' && process.env.STAGING_TEST_PHONE === phone && /^\d{6}$/.test(process.env.STAGING_TEST_OTP || '') ? process.env.STAGING_TEST_OTP! : null
+export const otpCode = (id: string, phone: string) => String(parseInt(digest(`otp-code:${id}:${phone}`).slice(0, 12), 16) % 1_000_000).padStart(6, '0')
+export const stagingCode = (phone: string) => otpSmsProvider(phone)?.name === 'simulation-sms' && process.env.STAGING_TEST_PHONE === phone && /^\d{6}$/.test(process.env.STAGING_TEST_OTP || '') ? process.env.STAGING_TEST_OTP! : null
 const matches = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
 const cookieConfig = (req: PayloadRequest) => req.payload.collections.users.config
-const simulatedPhone = (phone: string) => simulationsEnabled() && /^\+7999000\d{4}$/.test(phone)
 async function requestCode(req: PayloadRequest, phone: string, phoneKey: string) {
   const ip = process.env.TRUST_PROXY === 'true' ? text(req.headers.get('x-forwarded-for')?.split(',').at(-1), 80) : 'shared-untrusted-ip'
-  const ipKey = digest(`ip:${ip || 'unknown'}`), testCode = stagingCode(phone)
-  if (simulationsEnabled() && !simulatedPhone(phone)) throw new DomainError(400, 'TEST_PHONE_ONLY', 'Для симуляции используйте тестовый номер +7 999 000 XX XX.')
-  if (!testCode && !simulatedPhone(phone) && !process.env.SMS_RU_API_ID) throw new DomainError(503, 'SMS_NOT_CONFIGURED', 'Вход по SMS пока не подключён.')
+  const provider = otpSmsProvider(phone)
+  if (!provider && simulationsEnabled()) throw new DomainError(400, 'TEST_PHONE_ONLY', 'Для симуляции используйте тестовый номер +7 999 000 XX XX.')
+  if (!provider) throw new DomainError(503, 'SMS_NOT_CONFIGURED', 'Вход по SMS пока не подключён.')
+  const ipKey = digest(`ip:${ip || 'unknown'}`)
   return transaction(req, [`otp:${phoneKey}`, `otp-ip:${ipKey}`], async () => {
     const recent = await req.payload.find({ collection: 'otp-challenges', req, overrideAccess: true, limit: 30, depth: 0, where: { and: [{ createdAt: { greater_than: new Date(Date.now() - 15 * 60_000).toISOString() } }, { or: [{ phoneKey: { equals: phoneKey } }, { ipKey: { equals: ipKey } }] }] } })
     const samePhone = recent.docs.filter(doc => doc.phoneKey === phoneKey)
     if (samePhone.some(doc => doc.attempts >= 3 && new Date(doc.expiresAt).getTime() > Date.now())) throw new DomainError(429, 'OTP_LOCKED', 'После трёх неверных кодов вход заблокирован на 10 минут.')
     if (samePhone.length >= 3 || recent.totalDocs >= 20 || samePhone.some(doc => new Date(doc.createdAt).getTime() > Date.now() - 60_000)) throw new DomainError(429, 'OTP_RATE_LIMIT', 'Подождите перед повторным запросом кода.')
     await req.payload.update({ collection: 'otp-challenges', req, overrideAccess: true, where: { phoneKey: { equals: phoneKey } }, data: { consumed: true } })
-    const id = randomUUID(), code = testCode || otpCode(id)
+    const id = randomUUID(), code = stagingCode(phone) || otpCode(id, phone)
     await req.payload.create({ collection: 'otp-challenges', req, overrideAccess: true, data: { id, phoneKey, ipKey, hash: digest(`${id}:${code}`), expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(), attempts: 0, consumed: false } })
-    if (!testCode || simulationsEnabled()) await req.payload.jobs.queue({ task: 'send-otp', input: { challengeID: id, phone }, req })
+    await req.payload.jobs.queue({ task: 'send-otp', input: { challengeID: id, phone }, req })
     // A test SMS inbox, exposed only for the explicitly reserved staging phone range.
-    return { ok: true, retryAfter: 60, ...(simulatedPhone(phone) ? { simulationCode: code } : {}) }
+    return { ok: true, retryAfter: 60, ...(provider.name === 'simulation-sms' ? { simulationCode: code } : {}) }
   })
 }
 

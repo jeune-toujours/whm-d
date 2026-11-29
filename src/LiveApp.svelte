@@ -47,7 +47,7 @@
     nextChargeDate: data.profile.nextChargeDate,
     activeOrders: data.activeOrders.map(order => ({ ...order, stage: order.statusLabel, nextEventLabel: order.visitWindow })),
   });
-  const legal = 'Это тестовая среда. Юридические документы и коммерческие правила ещё не утверждены. Реальные SMS, платежи и доставки не выполняются.';
+  const legal = 'Это тестовая среда. Юридические документы и коммерческие правила ещё не утверждены. Оплата и доставка симулируются.';
   function navigate(path) { location.hash = `/${path}`; route = path; }
   function infoScreen(title, description, back = route) { info = { title, description, back }; navigate('info'); }
   async function openSupport(context = null, type = null) {
@@ -136,7 +136,7 @@
 </script>
 
 <div class="client-layout">
-<div class:dark={theme === 'halloween'} class="live-banner" role="region" aria-label="Тестовая среда"><span>Тестовый контур · SMS, оплата и логистика симулируются</span></div>
+<div class:dark={theme === 'halloween'} class="live-banner" role="region" aria-label="Тестовая среда"><span>Тестовый контур · Оплата и логистика симулируются</span></div>
 {#if paymentDialog}<PaymentDialog><Checkout id={paymentDialog.id} initialTheme={theme} embedded={true} onBack={cancelPayment} onComplete={finishPayment}/></PaymentDialog>{/if}
 {#if error}<div class="connection-error" role="alert">{error}<button onclick={() => void safe(refresh)}>Повторить</button></div>{/if}
 {#if loading}<div class:dark={theme === 'halloween'} class="live-page"><AppHeader {theme} homeHref="" /><main class="live-shell"><p role="status">Подключаемся к WHM…</p></main></div>

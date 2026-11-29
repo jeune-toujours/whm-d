@@ -571,9 +571,6 @@
   .whm-app {
     --page-gutter: clamp(1.25rem, 4vw, 2.5rem);
     --content-max: 30rem;
-    --type-h1: clamp(1.7rem, 5vw, 2.3rem);
-    --type-body: 1rem;
-    --type-caption: 0.8rem;
     --soft-border: color-mix(in oklab, var(--color-base-content) 12%, transparent);
     --soft-content: color-mix(in oklab, var(--color-base-content) 62%, transparent);
     --faint-content: color-mix(in oklab, var(--color-base-content) 42%, transparent);
@@ -629,10 +626,10 @@
     background: var(--primary-faint); color: var(--color-base-content);
   }
   .hero-glyph :global(svg) { width: 2.1rem; fill: none; stroke: currentColor; stroke-width: 1.6; }
-  .welcome h1 { margin: 0; font-size: var(--type-h1); line-height: 1.13; font-weight: 810; letter-spacing: -0.02em; text-wrap: balance; }
+  .welcome h1 { margin: 0; text-wrap: balance; }
   .welcome-actions { width: 100%; margin-top: 0.5rem; display: grid; gap: 0.75rem; }
 
-  .page-heading h1 { margin: 0; font-size: var(--type-h1); font-weight: 800; letter-spacing: -0.02em; }
+  .page-heading h1 { margin: 0; }
   .page-heading p { margin: 0.5rem 0 1.75rem; color: var(--soft-content); }
 
   .text-field { display: grid; gap: 0.4rem; margin-top: 0.5rem; color: var(--soft-content); font-size: var(--type-caption); font-weight: 700; }
@@ -687,7 +684,7 @@
   .otp-row { margin-top: 1.5rem; display: flex; justify-content: center; gap: 0.6rem; }
   .otp-row.locked { opacity: 0.5; }
   .otp-cell {
-    width: 3.1rem; max-width: 3.1rem; min-width: 0; height: 3.4rem; flex: 0 1 3.1rem; padding: 0; text-align: center; font-size: 1.2rem; font-weight: 800;
+    width: 3.1rem; max-width: 3.1rem; min-width: 0; height: 3.4rem; flex: 0 1 3.1rem; padding: 0; text-align: center; font-size: var(--type-card); font-weight: 800;
     border: var(--border) solid var(--soft-border); border-radius: var(--radius-field);
     background: var(--color-base-100); color: var(--color-base-content); outline: 0;
     transition: border-color 180ms ease, box-shadow 180ms ease;
@@ -696,7 +693,7 @@
 
   @media (max-width: 380px) {
     .otp-row { gap: 0.45rem; }
-    .otp-cell { width: 2.7rem; flex-basis: 2.7rem; height: 3.1rem; font-size: 1.1rem; }
+    .otp-cell { width: 2.7rem; flex-basis: 2.7rem; height: 3.1rem; font-size: var(--type-card); }
   }
 
   .otp-actions { margin-top: 1.25rem; display: grid; gap: 0.5rem; justify-items: start; }
@@ -704,7 +701,7 @@
   .onboarding-slide { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0.9rem; }
   .onboarding-frame { display: grid; justify-items: center; width: 100%; gap: .85rem; animation: onboarding-enter 270ms cubic-bezier(.2,.7,.25,1) both; }
   .onboarding-art { width: min(100%, 25rem); border-radius: var(--radius-box); overflow: hidden; }
-  .onboarding-slide h1 { margin: 0; font-size: var(--type-h1); line-height: 1.13; font-weight: 800; text-wrap: balance; }
+  .onboarding-slide h1 { margin: 0; text-wrap: balance; }
   .onboarding-slide p { margin: 0; max-width: 24rem; color: var(--soft-content); }
 
   .dots { display: flex; gap: 0.4rem; margin-top: 0.5rem; }

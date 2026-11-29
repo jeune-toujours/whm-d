@@ -1022,7 +1022,7 @@
                       </div>
                       <div class="item-info">
                         <div>
-                          <h2>{item.title}</h2>
+                          <h3>{item.title}</h3>
                           <p>{item.dimensions}</p>
                           <p>{item.example}</p>
                           {#if item.weightLimit}<p class="weight-limit">Ограничение по весу: {item.weightLimit}</p>{/if}
@@ -1059,7 +1059,7 @@
                     <article class="separate-card" class:selected={(quantities[item.id] || 0) > 0}>
                       <div class="compact-media"><ProductImage slot={itemImageSlot(item, isDark)} /></div>
                       <div class="separate-copy">
-                        <h2>{item.title}</h2>
+                        <h3>{item.title}</h3>
                         <p>{formatPrice(item.price)} / мес.</p>
                       </div>
                       <div class="stepper compact-stepper" aria-label={'Количество: ' + item.title}>
@@ -1088,7 +1088,7 @@
                         <ProductImage slot={itemImageSlot({ title: item.description, code: 'other' }, isDark)} />
                       </div>
                       <div class="separate-copy">
-                        <h2>Негабаритный предмет {index + 1}</h2>
+                        <h3>Негабаритный предмет {index + 1}</h3>
                         <p>{item.description}</p>
                         <span class="file-caption">{item.photoName}</span>
                       </div>
@@ -1109,7 +1109,7 @@
                   >
                     <div class="compact-media"><ProductImage slot="item-other" /></div>
                     <div class="separate-copy">
-                      <h2>Другое — негабарит</h2>
+                      <h3>Другое — негабарит</h3>
                       <p>Рассчитаем стоимость вручную</p>
                     </div>
                     <ChevronRight class="row-arrow" aria-hidden="true" />
@@ -1994,10 +1994,6 @@
   }
 
   .whm-app {
-    --type-h1: clamp(2rem, 7.5vw, 3.35rem);
-    --type-heading: clamp(1.2rem, 4.5vw, 1.5rem);
-    --type-body: 0.9375rem;
-    --type-caption: 0.75rem;
     --soft-border: color-mix(in oklab, var(--color-base-content) 13%, transparent);
     --muted-border: color-mix(in oklab, var(--color-base-content) 8%, transparent);
     --soft-content: color-mix(in oklab, var(--color-base-content) 64%, transparent);
@@ -2052,20 +2048,6 @@
   h2,
   p {
     margin: 0;
-  }
-
-  h1 {
-    font-size: var(--type-h1);
-    font-weight: 800;
-    line-height: 1.05;
-    letter-spacing: -0.035em;
-  }
-
-  h2 {
-    font-size: var(--type-heading);
-    font-weight: 700;
-    line-height: 1.18;
-    letter-spacing: -0.02em;
   }
 
   p,
@@ -2532,7 +2514,7 @@
 
   .weight-limit {
     margin: 0;
-    font-size: .85rem;
+    font-size: var(--type-secondary);
     line-height: 1.25;
     color: var(--color-base-content) !important;
     font-weight: 700;
@@ -2601,7 +2583,6 @@
   }
 
   .item-info strong,
-  .separate-copy h2,
   .option-copy strong,
   .review-lines strong {
     font-size: var(--type-body);
@@ -3146,7 +3127,7 @@
     color: var(--faint-content);
   }
 
-  .field-caption { color: color-mix(in oklab, var(--color-base-content) 70%, transparent); font-size: .875rem; line-height: 1.5; margin: 8px 0 0; }
+  .field-caption { color: color-mix(in oklab, var(--color-base-content) 70%, transparent); font-size: var(--type-secondary); line-height: 1.5; margin: 8px 0 0; }
   .field-error {
     margin-top: 0.35rem;
     color: var(--color-error);
@@ -3426,8 +3407,6 @@
   }
 
   .success-art { width: min(100%, 20rem); border-radius: var(--radius-box); overflow: hidden; }
-  .success-copy h1 { font-size: clamp(1.8rem, 4vw, 2.7rem); line-height: 1.15; }
-  .success-details h2 { font-size: 1.1rem; }
 
   .success-copy,
   .success-details {
@@ -3574,14 +3553,14 @@
 
   .photo-upload-field h3 {
     margin: 0;
-    font-size: 0.925rem;
+    font-size: var(--type-body);
     line-height: 1.25;
   }
 
   .photo-upload-field p,
   .photo-upload-copy small {
     color: var(--soft-content);
-    font-size: 0.825rem;
+    font-size: var(--type-caption);
     overflow-wrap: anywhere;
   }
 
@@ -3635,7 +3614,7 @@
   .photo-upload-copy {
     display: grid;
     gap: 0.2rem;
-    font-size: 0.9rem;
+    font-size: var(--type-secondary);
   }
 
   .guide-modal {
@@ -3659,9 +3638,9 @@
     color: var(--soft-content);
   }
 
-  .guide-grid h3 { margin: 0; font-size: 1.05rem; }
+  .guide-grid h3 { margin: 0; }
   .guide-grid .guide-dimensions { color: var(--color-base-content); font-weight: 650; }
-  .guide-weight { font-size: 0.85rem; }
+  .guide-weight { font-size: var(--type-secondary); }
 
   .guide-media {
     position: relative;

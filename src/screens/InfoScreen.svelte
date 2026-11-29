@@ -20,8 +20,8 @@
   .content { max-width:800px; margin:12vh auto; padding:0 24px; }
   .content.illustrated { margin-top: 2.5rem; }
   .error-art { width: min(100%, 28rem); margin-bottom: 1.25rem; }
-  .content span { font-size:11px; letter-spacing:.1em; font-weight:800; color:var(--muted); }
-  .content h1 { font-size:clamp(32px,5vw,50px); letter-spacing:-.04em; margin:10px 0; overflow-wrap:anywhere; }
+  .content span { font-size:var(--type-meta); letter-spacing:.1em; font-weight:800; color:var(--muted); }
+  .content h1 {   margin:10px 0; overflow-wrap:anywhere; }
   .content p { color:var(--muted); max-width:550px; overflow-wrap:anywhere; }
   .primary { margin-top:22px; padding:15px 22px; border:0; border-radius:10px; background:var(--yellow); color:#171717; font-weight:800; }
   @media(max-width:760px) { .content { padding:0 16px; } }

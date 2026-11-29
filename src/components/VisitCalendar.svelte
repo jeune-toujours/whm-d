@@ -82,7 +82,7 @@
     gap: .5rem;
     margin-bottom: .65rem;
   }
-  .calendar-title h2 { margin: 0; font-size: 1.05rem; }
+  .calendar-title h2 { margin: 0; }
   .calendar-dialog :global(.calendar-month) { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .5rem; }
   .calendar-dialog :global(.month-name) { text-align: center; font-weight: 700; }
   .calendar-dialog :global(.month-button) {
@@ -98,7 +98,7 @@
   }
   .calendar-dialog :global(.month-button:disabled) { opacity: .45; cursor: default; }
   .calendar-dialog :global(.calendar-grid) { width: 100%; table-layout: fixed; border-spacing: 2px; }
-  .calendar-dialog :global(.calendar-weekday) { height: 2rem; color: var(--ui-muted-foreground); font-size: .8rem; }
+  .calendar-dialog :global(.calendar-weekday) { height: 2rem; color: var(--ui-muted-foreground); font-size: var(--type-caption); }
   .calendar-dialog :global(.calendar-day) {
     display: grid;
     min-height: 2.65rem;

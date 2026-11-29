@@ -604,7 +604,7 @@
                 <Search aria-hidden="true" />
                 <input
                   type="search"
-                  placeholder="Поиск по названию или номеру"
+                  placeholder="Название или номер"
                   bind:value={searchQuery}
                   aria-label="Поиск по названию или номеру"
                 />
@@ -1131,10 +1131,6 @@
   .whm-app {
     --page-gutter: clamp(1rem, 3vw, 2.5rem);
     --content-max: 90rem;
-    --type-h1: clamp(2.25rem, 4.2vw, 4.25rem);
-    --type-heading: clamp(1.35rem, 2.2vw, 2rem);
-    --type-body: 1rem;
-    --type-caption: 0.75rem;
     --soft-border: color-mix(in oklab, var(--color-base-content) 12%, transparent);
     --muted-border: color-mix(in oklab, var(--color-base-content) 7%, transparent);
     --soft-content: color-mix(in oklab, var(--color-base-content) 62%, transparent);
@@ -1278,10 +1274,6 @@
   .page-heading h1,
   .success-copy h1 {
     margin: 0;
-    font-size: var(--type-h1);
-    font-weight: 810;
-    letter-spacing: -0.045em;
-    line-height: 1.02;
     text-wrap: balance;
   }
 
@@ -1512,7 +1504,9 @@
   }
 
   .unit-title-row > strong {
-    font-weight: 780;
+    font-size: var(--type-card);
+    font-weight: 700;
+    line-height: 1.3;
   }
 
   .unit-price {
@@ -1725,8 +1719,8 @@
   }
 
   .method-select strong {
-    font-size: var(--type-heading);
-    line-height: 1.2;
+    font-size: var(--type-card);
+    line-height: 1.3;
   }
 
   .method-select span span {
@@ -1904,9 +1898,6 @@
   .modal-card h2,
   .payment-card h2 {
     margin: 0;
-    font-size: var(--type-heading);
-    font-weight: 780;
-    letter-spacing: -0.025em;
   }
 
   .date-row {
@@ -2436,9 +2427,6 @@
   }
 
   @media (max-width: 900px) {
-    .whm-app {
-    }
-
     .flow-shell {
       width: 100%;
       min-height: calc(100dvh - var(--layout-header-height));
@@ -2524,15 +2512,6 @@
   }
 
   @media (max-width: 680px) {
-    .whm-app {
-      --type-h1: clamp(2rem, 8.5vw, 2.65rem);
-      --type-heading: clamp(1.35rem, 6vw, 1.75rem);
-      --type-body: 0.9375rem;
-      --type-caption: 0.75rem;
-    }
-
-
-
     .progress-panel {
       min-height: 3.8rem;
       padding: 0.65rem 1rem;
@@ -2575,7 +2554,13 @@
     .segmented-control {
       width: 100%;
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .segmented-control button {
+      padding-inline: .2rem;
+      font-size: var(--type-secondary);
+      white-space: nowrap;
     }
 
     .select-all-button {
@@ -2667,6 +2652,11 @@
   }
 
   @media (max-width: 400px) {
+    .unit-title-row {
+      flex-direction: column;
+      gap: .15rem;
+    }
+
     .mobile-summary {
       grid-template-columns: minmax(0, 1fr) 9rem;
       padding-left: 0.8rem;
@@ -2678,11 +2668,6 @@
     }
   }
 
-  .page-heading h1,
-  .success-copy h1 {
-    font-size: var(--type-h1);
-  }
-
   .method-select strong,
   .schedule-section h2,
   .review-head h2,
@@ -2690,34 +2675,6 @@
   .modal-card h2,
   .payment-card h2 {
     font-size: var(--type-heading);
-  }
-
-  .whm-app p,
-  .whm-app button,
-  .whm-app input,
-  .whm-app textarea,
-
-  .whm-app .unit-price,
-  .whm-app .unit-description,
-  .whm-app .unit-caption,
-  .whm-app .locked-note,
-  .whm-app .detail-button,
-  .whm-app .method-footer,
-  .whm-app .text-field,
-  .whm-app .text-field small,
-  .whm-app .date-row span,
-  .whm-app .date-row strong,
-  .whm-app .slot-grid small,
-  .whm-app .review-head button,
-  .whm-app .review-items span,
-  .whm-app .review-items strong,
-  .whm-app .review-main span,
-  .whm-app .consent-item,
-  .whm-app .inline-error,
-  .whm-app .field-error,
-  .whm-app .success-details span,
-  .whm-app .status-route span {
-    font-size: var(--type-caption);
   }
 
   @media (prefers-reduced-motion: reduce) {

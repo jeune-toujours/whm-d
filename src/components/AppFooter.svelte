@@ -30,7 +30,7 @@
     display: grid;
     padding-block: 1rem;
     gap: .7rem;
-    font-size: .875rem;
+    font-size: var(--type-secondary);
   }
   nav, address { display: flex; flex-wrap: wrap; column-gap: 1.35rem; }
   address { row-gap: .35rem; font-style: normal; overflow-wrap: anywhere; }

@@ -114,7 +114,7 @@
       --muted: #b2afa5;
     }
     .shell { padding: 0 24px 48px; }
-    h1 { margin: 0 0 8px; font-size: clamp(34px, 5vw, 56px); line-height: 1.1; }
+    h1 { margin: 0 0 8px; }
     .intro { margin: 0 0 24px; color: var(--muted); }
     .current-card {
       display: grid;
@@ -124,17 +124,17 @@
       padding: clamp(18px, 4vw, 30px);
       border-radius: 22px;
     }
-    .current-card h2 { margin: 0 0 4px; font-size: 1.35rem; }
+    .current-card h2 { margin: 0 0 4px; }
     .current-card p { margin: 0; }
     .current-price { display: grid; justify-items: end; }
     .current-price strong { font-size: 2rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
-    .current-price span { font-size: 0.85rem; }
-    .charge-line { grid-column: 1 / -1; border-top: 1px solid #a19e9259; padding-top: 14px; font-size: 0.9rem; }
+    .current-price span { font-size: var(--type-secondary); }
+    .charge-line { grid-column: 1 / -1; border-top: 1px solid #a19e9259; padding-top: 14px; font-size: var(--type-secondary); }
     .lower-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 16px; margin-top: 24px; }
     .info-card { border: 1px solid var(--line); border-radius: 17px; padding: 20px; }
     .icon { width: 36px; height: 36px; display: grid; place-items: center; background: #fff2c1; border-radius: 9px; color: #5d4b11; }
-    .info-card h2 { font-size: 1.1rem; margin: 12px 0 4px; }
-    .info-card p { font-size: 0.875rem; color: var(--muted); margin: 0 0 10px; }
+    .info-card h2 {  margin: 12px 0 4px; }
+    .info-card p { font-size: var(--type-secondary); color: var(--muted); margin: 0 0 10px; }
     .text-link:disabled { opacity: .6; }
     .notice { padding: 14px 16px; border-radius: 10px; margin: 16px 0 0; background: var(--soft); }
     @media (max-width: 540px) {

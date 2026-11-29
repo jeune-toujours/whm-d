@@ -8,9 +8,9 @@ const browser = await chromium.launch({ executablePath, headless:true });
 const errors = [];
 let checked = 0;
 const viewports = [[320,740],[360,800],[390,844],[768,1024],[1024,768],[1440,900],[1920,1080],[844,390]];
-async function inspect(page, name) {
+async function inspect(page, name, mobileBrand = false) {
   await page.waitForTimeout(120);
-  const result = await page.evaluate(() => {
+  const result = await page.evaluate(mobileBrand => {
     const width = document.documentElement.clientWidth;
     const rect = e => e.getBoundingClientRect();
     const visible = e => rect(e).width > 0 && getComputedStyle(e).visibility !== 'hidden';
@@ -20,9 +20,13 @@ async function inspect(page, name) {
     if (!appHeader || extraHeader) problems.push('expected one shared app header');
     if (appHeader) {
       const bounds = rect(appHeader);
+      const mobile = matchMedia('(width < 40rem)').matches;
+      const brand = appHeader.querySelector('.brand');
       if (Math.abs(bounds.width - width) > 1) problems.push('app header is not full width');
       if (Math.abs(bounds.height - 72) > 1) problems.push('app header height is inconsistent');
+      if (visible(brand) !== (!mobile || mobileBrand)) problems.push('unexpected logo visibility');
       for (const control of appHeader.querySelectorAll('button')) {
+        if (!visible(control)) continue;
         const area = rect(control);
         if (area.width < 44 || area.height < 44) problems.push('header control falls below 44 px');
       }
@@ -31,6 +35,26 @@ async function inspect(page, name) {
       const progress = appHeader.querySelector('[role="progressbar"]');
       if (rect(leading).right > rect(actions).left + 1) problems.push('header groups overlap');
       if (progress && (rect(leading).right > rect(progress).left + 1 || rect(progress).right > rect(actions).left + 1)) problems.push('wizard progress overlaps header controls');
+    }
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const titleSize = Math.min(2.75 * rem, Math.max(2 * rem, 1.65 * rem + 0.0175 * innerWidth));
+    for (const title of document.querySelectorAll('main h1')) {
+      if (!visible(title)) continue;
+      const style = getComputedStyle(title);
+      if (Math.abs(parseFloat(style.fontSize) - titleSize) > 0.1 || Math.abs(parseFloat(style.lineHeight) - titleSize * 1.12) > 0.1) {
+        problems.push('page title differs from the shared type scale');
+      }
+    }
+    for (const field of document.querySelectorAll('main :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], .otp-cell), textarea, select)')) {
+      if (visible(field) && Math.abs(parseFloat(getComputedStyle(field).fontSize) - rem) > 0.1) problems.push('form field text differs from the body text size');
+    }
+    for (const button of document.querySelectorAll('.flow-shell .segmented-control button')) {
+      if (!visible(button)) continue;
+      const text = document.createRange();
+      text.selectNodeContents(button);
+      const lines = text.getClientRects();
+      const bounds = rect(button);
+      if (lines.length !== 1 || lines[0].left < bounds.left || lines[0].right > bounds.right) problems.push('return filter label does not fit on one line');
     }
     for (const button of document.querySelectorAll('button[aria-label]')) {
       if (!/^Назад/.test(button.getAttribute('aria-label')) || !visible(button)) continue;
@@ -65,7 +89,7 @@ async function inspect(page, name) {
       if (back && main) { const b=rect(back),m=rect(main);const left=m.x+parseFloat(getComputedStyle(main).paddingLeft);if(Math.abs(b.x-left)>1)problems.push('back button is off the content grid'); }
     }
     return problems;
-  });
+  }, mobileBrand);
   errors.push(...result.map(message=>`${name}: ${message}`));
   checked++;
 }
@@ -84,7 +108,7 @@ try {
       await page.setViewportSize({width,height});
       for(const route of ['home',`item/${fixture.units[0].id}`,'order','intake','return','history','support','profile','subscription','payments','info','documents/privacy-policy','preview']){
         await page.goto(`${base}/#/${route}`,{waitUntil:'domcontentloaded'});
-        await page.locator('h1').first().waitFor();await inspect(page,`${theme}/${width}x${height}/${route}`);
+        await page.locator('h1').first().waitFor();await inspect(page,`${theme}/${width}x${height}/${route}`, ['home','history','support','profile'].includes(route));
       }
       if([320,390,768,1440,844].includes(width)){
         await page.goto(`${base}/#/signin`);
@@ -110,7 +134,7 @@ try {
         await page.locator('.date-row button:not(:disabled)').first().click();await page.locator('.slot-grid button:not(:disabled)').first().click();await page.getByRole('button',{name:'Продолжить',exact:true}).filter({visible:true}).first().click();await inspect(page,`${width}/return/review`);
         await page.getByRole('button',{name:'Назад',exact:true}).click();await inspect(page,`${width}/return/back`);
         await page.goto(`${base}/#/support`);await page.getByRole('button',{name:/Проблема с приложением/}).click();await inspect(page,`${width}/support/form`);
-        await page.goto(`${base}/#/profile`);await page.getByRole('button',{name:'Изменить',exact:true}).first().click();await page.getByRole('dialog').waitFor();await inspect(page,`${width}/profile/dialog`);
+        await page.goto(`${base}/#/profile`);await page.getByRole('button',{name:'Изменить',exact:true}).first().click();await page.getByRole('dialog').waitFor();await inspect(page,`${width}/profile/dialog`,true);
       }
     }
     await context.close();

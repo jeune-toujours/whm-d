@@ -170,7 +170,7 @@
 {/if}
 </div>
 <style>
-  .live-banner { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:10px 24px; background:#f2e7ad; color:#383424; font:11px 'Open Sans',sans-serif; }
+  .live-banner { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:10px 24px; background:#f2e7ad; color:#383424; font-size:var(--type-meta); }
   .live-banner.dark { background:#343024; color:#e9e3cb; }
-  .connection-error { display:flex; align-items:center; justify-content:center; gap:16px; padding:14px; background:#fff0e8; color:#742f18; font:12px 'Open Sans',sans-serif; }
+  .connection-error { display:flex; align-items:center; justify-content:center; gap:16px; padding:14px; background:#fff0e8; color:#742f18; font-size:var(--type-caption); }
 </style>

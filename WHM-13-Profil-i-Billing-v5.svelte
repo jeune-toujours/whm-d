@@ -456,7 +456,7 @@
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
-  <AppHeader {theme} onBack={onGoBack} />
+  <AppHeader {theme} mobileBrand onBack={onGoBack} />
 
   <main class="page-shell profile-shell">
     <div class="page-heading">
@@ -755,10 +755,6 @@
   .whm-app {
     --page-gutter: clamp(1rem, 3vw, 2.5rem);
     --content-max: 46rem;
-    --type-h1: clamp(1.9rem, 3.2vw, 2.6rem);
-    --type-heading: clamp(1.1rem, 1.8vw, 1.35rem);
-    --type-body: 1rem;
-    --type-caption: 0.75rem;
     --soft-border: color-mix(in oklab, var(--color-base-content) 12%, transparent);
     --muted-border: color-mix(in oklab, var(--color-base-content) 7%, transparent);
     --soft-content: color-mix(in oklab, var(--color-base-content) 62%, transparent);
@@ -785,7 +781,7 @@
 
   .page-shell { width: min(calc(100% - (var(--page-gutter) * 2)), var(--content-max)); margin: 0 auto 3rem; }
   .page-heading { margin-top: 1.25rem; }
-  .page-heading h1 { margin: 0; font-size: var(--type-h1); font-weight: 800; letter-spacing: -0.02em; }
+  .page-heading h1 { margin: 0; }
   .page-heading p { margin: 0.4rem 0 0; color: var(--soft-content); }
 
   .error-banner {
@@ -822,15 +818,15 @@
   }
 
   .section-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-  .section-head h2 { margin: 0; font-size: var(--type-heading); font-weight: 780; }
+  .section-head h2 { margin: 0; }
 
   .field-list { margin: 0.9rem 0 0; display: grid; gap: 0.6rem; }
   .field-list > div { display: flex; justify-content: space-between; gap: 1rem; }
-  .field-list dt { color: var(--soft-content); font-size: var(--type-caption); }
-  .field-list dd { margin: 0; font-weight: 700; font-size: var(--type-caption); text-align: right; }
+  .field-list dt { color: var(--soft-content); font-size: var(--type-secondary); }
+  .field-list dd { margin: 0; font-weight: 700; font-size: var(--type-secondary); text-align: right; }
 
   .billing-summary { margin-top: 1rem; display: grid; gap: 0.2rem; }
-  .field-label { color: var(--soft-content); font-size: var(--type-caption); }
+  .field-label { color: var(--soft-content); font-size: var(--type-secondary); }
   .field-caption { color: var(--faint-content); font-size: var(--type-caption); }
 
   .payment-row {
@@ -894,14 +890,14 @@
     color: var(--color-base-content); font-size: 1.35rem; cursor: pointer;
   }
   .modal-close:disabled { opacity: 0.5; cursor: not-allowed; }
-  .modal-card h2 { margin: 0.5rem 0 0; font-size: var(--type-heading); }
-  .modal-card p { margin: 0.6rem 0 0; color: var(--soft-content); font-size: var(--type-caption); }
+  .modal-card h2 { margin: 0.5rem 0 0; }
+  .modal-card p { margin: 0.6rem 0 0; color: var(--soft-content); font-size: var(--type-secondary); }
   .modal-actions { margin-top: 1.2rem; display: grid; gap: 0.6rem; }
 
   .payment-modal { width: min(100%, 30rem); }
   .card-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
 
-  .text-field { display: grid; gap: 0.4rem; margin-top: 0.9rem; color: var(--soft-content); font-size: var(--type-caption); font-weight: 700; }
+  .text-field { display: grid; gap: 0.4rem; margin-top: 0.9rem; color: var(--soft-content); font-size: var(--type-secondary); font-weight: 700; }
   .text-field input {
     min-height: 2.9rem; padding: 0 0.8rem; border: var(--border) solid var(--soft-border); border-radius: var(--radius-field);
     outline: 0; background: var(--color-base-100); color: var(--color-base-content);

@@ -38,10 +38,11 @@ try {
     assert.deepEqual(await rings(), singleRing, 'Invalid phone still has one focus ring');
     await page.goto(`${base}/#/home`);
     const homeLogo = page.locator('.app-header .brand img');
-    await expect.poll(() => homeLogo.evaluate(img => img.currentSrc)).toContain(theme === 'halloween' ? 'wordmark-dark' : 'wordmark-light');
+    const logoAsset = theme === 'halloween' ? 'wordmark-dark' : 'wordmark-light';
+    await expect.poll(() => homeLogo.evaluate(img => img.currentSrc)).toContain(logoAsset);
     await page.setViewportSize({ width: 320, height: 780 });
-    await expect.poll(() => homeLogo.evaluate(img => img.currentSrc)).toContain('hivebox-symbol');
-    assert.ok(Math.abs((await homeLogo.boundingBox()).width - 50.16) < 0.1, 'The mobile logo is 10% larger');
+    await expect(homeLogo).toBeVisible();
+    await expect.poll(() => homeLogo.evaluate(img => img.currentSrc)).toContain(logoAsset);
     assert.deepEqual(errors, []);
     await page.close();
   }
@@ -107,7 +108,8 @@ try {
     await question.focus();
     await page.keyboard.press('Enter');
     await page.getByText(/отметьте нужные позиции/).waitFor();
-    await page.getByRole('button', { name: 'Назад', exact: true }).click();
+    await expect(page.locator('.app-header .navigation-back')).toHaveCount(0);
+    await menu.getByRole('link', { name: 'Профиль', exact: true }).click();
     await page.waitForURL('**/#/profile');
     await menu.getByRole('link', { name: 'Мои вещи', exact: true }).click();
     await page.getByRole('button', { name: 'Поддержка' }).click();

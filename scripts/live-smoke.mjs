@@ -177,7 +177,15 @@ try {
   assert.equal(archivedOrder.backendStatus,'cancelled');
   assert.ok(archivedOrder.items.every(item=>item.itemStatus==='archived'));
   await page.setViewportSize({ width:390,height:844 });
-  for (const route of ['home','intake','return','history','profile','subscription','payments']) { await page.goto(`${base}/#/${route}`); await page.locator('h1').first().waitFor(); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390), `Mobile width: ${route}`); }
+  for (const route of ['home','intake','return','history','profile','subscription','payments']) {
+    await page.goto(`${base}/#/${route}`);
+    await page.locator('h1').first().waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390), `Mobile width: ${route}`);
+    if (route === 'history') {
+      assert.equal(await page.getByText('Ваши заказы', { exact: true }).count(), 0);
+      assert.equal(await page.getByText('Все платежи', { exact: true }).count(), 0);
+    }
+  }
   const clientLogout = await page.request.post(`${backend}/api/auth/logout`, { data:{}, headers:{Origin:base} }); assert.equal(clientLogout.status(),200);
   assert.equal((await (await staff.request.get(`${backend}/api/users/me`,{headers:{Origin:backend}})).json()).user.role,'admin','Client logout preserves the employee in the same browser');
   await panel.reload(); await panel.locator('.whm-work').waitFor(); assert.ok(!panel.url().includes('/login'),'Warehouse remains open after client logout');

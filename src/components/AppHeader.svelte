@@ -22,11 +22,11 @@
   <div class="leading">
     {#if onBack}<BackButton {onBack} label={backLabel} />{/if}
     {#if onBrand}
-      <button class="brand" class:desktop-only={!mobileBrand} type="button" aria-label="HIVEBOX.PRO — на главную" onclick={onBrand}><Brand wordmark {dark} /></button>
+      <button class="brand" class:desktop-only={!mobileBrand} type="button" aria-label="HIVEBOX.PRO — на главную" onclick={onBrand}><Brand {dark} /></button>
     {:else if homeHref}
-      <a class="brand" class:desktop-only={!mobileBrand} href={homeHref} aria-label="HIVEBOX.PRO — на главную"><Brand wordmark {dark} /></a>
+      <a class="brand" class:desktop-only={!mobileBrand} href={homeHref} aria-label="HIVEBOX.PRO — на главную"><Brand {dark} /></a>
     {:else}
-      <span class="brand" class:desktop-only={!mobileBrand}><Brand wordmark {dark} /></span>
+      <span class="brand" class:desktop-only={!mobileBrand}><Brand {dark} /></span>
     {/if}
   </div>
 
@@ -84,6 +84,7 @@
   .brand {
     display: grid;
     place-items: center;
+    min-width: 0;
     min-height: 2.75rem;
     background: transparent;
     border: 0;

@@ -13,7 +13,7 @@
   <picture class="brand-logo" class:wordmark>
     {#if wordmark}
       <source media="(min-width: 40rem)" srcset={dark ? wordmarkDark : wordmarkLight}
-        width={dark ? 1173 : 1153} height={dark ? 329 : 298} />
+        width={dark ? 1066 : 1031} height={dark ? 273 : 263} />
     {/if}
     <img src={symbol} alt="HIVEBOX.PRO" width="1112" height="874" translate="no" />
   </picture>
@@ -21,7 +21,7 @@
 
 <style>
   .brand-logo { display: block; flex: none; }
-  .brand-logo img { display: block; width: 2.85rem; height: auto; }
+  .brand-logo img { display: block; width: 3.135rem; height: auto; }
   @media (min-width: 40rem) {
     .wordmark img { width: clamp(9rem, 13vw, 11rem); }
   }

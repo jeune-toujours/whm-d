@@ -1,8 +1,8 @@
 <script>
   import SupportFaq from './src/components/SupportFaq.svelte';
-  import Brand from '$lib/components/Brand.svelte';
+  import AppHeader from './src/components/AppHeader.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
-  import { Check, ChevronLeft, Monitor, Moon, Sun, TriangleAlert, Warehouse, X } from '@lucide/svelte';
+  import { Check, Monitor, TriangleAlert, Warehouse, X } from '@lucide/svelte';
   import { clientMediaURL } from './src/api.js';
   /*
    * WHM-12 — Поддержка клиента
@@ -143,7 +143,7 @@
     loadQuestions = () => []
   } = $props();
 
-  let theme = $state('bumblebee');
+  let theme = $derived(initialTheme);
   let initialized = $state(false);
 
   let screen = $state('select');
@@ -191,7 +191,6 @@
 
   $effect.pre(() => {
     if (initialized) return;
-    theme = initialTheme;
     initialized = true;
 
     const linkedTicket = initialContext?.ticketID && liveTickets?.find(ticket => ticket.id === initialContext.ticketID);
@@ -214,11 +213,6 @@
       if (initialType === 'incident') queueMicrotask(() => selectType('incident'));
     }
   });
-
-  function toggleTheme() {
-    theme = isDark ? 'bumblebee' : 'halloween';
-    window.dispatchEvent(new CustomEvent('whm-theme-change', { detail: theme }));
-  }
 
   function mergeTickets(fetched) {
     const fetchedIds = new Set(fetched.map((ticket) => ticket.id));
@@ -440,7 +434,6 @@
     screen = 'select';
   }
 
-  let isDark = $derived(theme === 'halloween');
   let canReplyToTicket = $derived(
     selectedTicket && selectedTicket.status !== 'resolved' && selectedTicket.status !== 'rejected'
   );
@@ -463,26 +456,7 @@
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
-  <header class="app-header">
-    <button data-slot="button" class="back-button {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Назад" onclick={goBack}>
-      <ChevronLeft aria-hidden="true" />
-    </button>
-    <a href="#/home" class="brand" aria-label="WHM D — Мои вещи">
-      <Brand />
-    </a>
-    <button
-      data-slot="button" class="icon-button {buttonVariants({ variant: 'outline', size: 'icon' })}"
-      type="button"
-      aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
-      onclick={toggleTheme}
-    >
-      {#if isDark}
-        <Sun aria-hidden="true" />
-      {:else}
-        <Moon aria-hidden="true" />
-      {/if}
-    </button>
-  </header>
+  <AppHeader {theme} onBack={goBack} />
 
   <main class="page-shell support-shell">
     {#if screen === 'select'}
@@ -721,7 +695,6 @@
 
   .whm-app {
     --page-gutter: clamp(1rem, 3vw, 2.5rem);
-    --header-height: 4.75rem;
     --content-max: 46rem;
     --type-h1: clamp(1.9rem, 3.2vw, 2.6rem);
     --type-heading: clamp(1.1rem, 1.8vw, 1.35rem);
@@ -750,36 +723,6 @@
   .ambient { position: fixed; z-index: -1; border-radius: 999px; pointer-events: none; opacity: 0.5; }
   .ambient-one { top: -14rem; right: -12rem; width: 30rem; height: 30rem; background: radial-gradient(circle, var(--primary-faint), transparent 68%); }
   .ambient-two { bottom: -16rem; left: -14rem; width: 34rem; height: 34rem; background: radial-gradient(circle, color-mix(in oklab, var(--color-secondary) 10%, transparent), transparent 67%); }
-
-  .app-header {
-    position: relative;
-    z-index: 20;
-    width: min(100%, var(--content-max));
-    height: var(--header-height);
-    margin: 0 auto;
-    padding: 0 var(--page-gutter);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .brand { display: flex; align-items: center; gap: 0.6rem; }
-
-
-
-
-
-  .back-button, .icon-button {
-    width: 2.6rem; height: 2.6rem; display: grid; place-items: center; flex: 0 0 auto;
-    border: var(--border) solid var(--soft-border); border-radius: var(--radius-field);
-    background: color-mix(in oklab, var(--color-base-100) 88%, transparent);
-    color: var(--color-base-content); cursor: pointer;
-    transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
-  }
-  .back-button:hover, .icon-button:hover { border-color: var(--color-primary); background: var(--color-base-200); }
-  .back-button:active, .icon-button:active { transform: scale(0.96); }
-  .back-button :global(svg), .icon-button :global(svg) { width: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
   .page-shell { width: min(calc(100% - (var(--page-gutter) * 2)), var(--content-max)); margin: 0 auto 3rem; }
   .page-heading { margin-top: 1.25rem; }
@@ -919,7 +862,6 @@
 
 
   @media (max-width: 640px) {
-    .app-header { padding: 0 1rem; }
     .page-shell { width: calc(100% - 2rem); }
     .type-grid { grid-template-columns: 1fr; }
     .thread-message { max-width: 100%; }

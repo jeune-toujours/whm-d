@@ -1,9 +1,10 @@
 <script>
   import Input from '$lib/components/ui/input.svelte';
+  import AppHeader from './src/components/AppHeader.svelte';
   import Brand from '$lib/components/Brand.svelte';
   import ProductImage from './src/components/ProductImage.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
-  import { ChevronLeft, Mic, Moon, Sun } from '@lucide/svelte';
+  import { Mic } from '@lucide/svelte';
   /*
    * WHM-3 — Авторизация и Онбординг
    *
@@ -84,7 +85,7 @@
     onComplete = () => {}
   } = $props();
 
-  let theme = $state('bumblebee');
+  let theme = $derived(initialTheme);
   let screen = $state('splash');
   let mode = $state('register');
 
@@ -117,7 +118,6 @@
   let biometricError = $state('');
 
   $effect.pre(() => {
-    theme = initialTheme;
   });
 
   $effect(() => {
@@ -138,11 +138,6 @@
     } catch (error) {
       screen = 'welcome';
     }
-  }
-
-  function toggleTheme() {
-    theme = isDark ? 'bumblebee' : 'halloween';
-    window.dispatchEvent(new CustomEvent('whm-theme-change', { detail: theme }));
   }
 
   function formatPhoneDigits(value) {
@@ -383,20 +378,7 @@
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
-  {#if screen !== 'splash'}
-    <button
-      data-slot="button" class="theme-toggle {buttonVariants({ variant: 'outline', size: 'icon' })}"
-      type="button"
-      aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
-      onclick={toggleTheme}
-    >
-      {#if isDark}
-        <Sun aria-hidden="true" />
-      {:else}
-        <Moon aria-hidden="true" />
-      {/if}
-    </button>
-  {/if}
+  <AppHeader {theme} homeHref="" onBack={screen === 'phone' ? () => (screen = 'welcome') : screen === 'otp' ? changePhoneNumber : undefined} />
 
   <main class="page-shell">
     {#if screen === 'splash'}
@@ -408,9 +390,9 @@
 
     {:else if screen === 'welcome'}
       <div class="welcome">
-        <header class="welcome-cover">
+        <div class="welcome-cover">
           <Brand full dark={isDark} />
-        </header>
+        </div>
         <h1>Хранение личных вещей — просто и удобно</h1>
         <div class="welcome-actions">
           <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={startRegister}>Начать хранение</button>
@@ -419,9 +401,6 @@
       </div>
 
     {:else if screen === 'phone'}
-      <button data-slot="button" class="back-button {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Назад" onclick={() => (screen = 'welcome')}>
-        <ChevronLeft aria-hidden="true" />
-      </button>
       <div class="page-heading">
         <h1>Введите ваш номер телефона</h1>
         <p>Мы отправим вам SMS с кодом подтверждения.</p>
@@ -466,9 +445,6 @@
       {/if}
 
     {:else if screen === 'otp'}
-      <button data-slot="button" class="back-button {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Назад" onclick={changePhoneNumber}>
-        <ChevronLeft aria-hidden="true" />
-      </button>
       <div class="page-heading">
         <h1>Введите код из SMS</h1>
         <p>Код отправлен на +7 {formattedPhone}</p>
@@ -621,14 +597,6 @@
   .ambient-one { top: -14rem; right: -12rem; width: 30rem; height: 30rem; background: radial-gradient(circle, var(--primary-faint), transparent 68%); }
   .ambient-two { bottom: -16rem; left: -14rem; width: 34rem; height: 34rem; background: radial-gradient(circle, color-mix(in oklab, var(--color-secondary) 10%, transparent), transparent 67%); }
 
-  .theme-toggle {
-    position: absolute; top: 1.1rem; right: 1.1rem; z-index: 10;
-    width: 2.6rem; height: 2.6rem; display: grid; place-items: center;
-    border: var(--border) solid var(--soft-border); border-radius: var(--radius-field);
-    background: color-mix(in oklab, var(--color-base-100) 88%, transparent);
-    color: var(--color-base-content); cursor: pointer;
-  }
-  .theme-toggle :global(svg) { width: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
   .page-shell {
     width: min(calc(100% - (var(--page-gutter) * 2)), var(--content-max));
@@ -639,12 +607,6 @@
     flex-direction: column;
   }
 
-  .back-button {
-    width: 2.6rem; height: 2.6rem; margin-bottom: 1rem; display: grid; place-items: center;
-    border: var(--border) solid var(--soft-border); border-radius: var(--radius-field);
-    background: var(--color-base-100); color: var(--color-base-content); cursor: pointer;
-  }
-  .back-button :global(svg) { width: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
   .splash {
     flex: 1; display: grid; place-items: center; justify-items: center; gap: 0.75rem; text-align: center;

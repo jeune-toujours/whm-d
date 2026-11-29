@@ -1,10 +1,10 @@
 <script>
-  import Brand from '$lib/components/Brand.svelte';
+  import AppHeader from '../components/AppHeader.svelte';
   import Card from '$lib/components/ui/card.svelte';
   import { Button } from '$lib/components/ui/button/index.js';
   import { ArrowRight, ArrowUpRight } from '@lucide/svelte';
   import { formatMoney } from '../demo.js';
-  let { demo, onScenario = () => {}, onStage = () => {} } = $props();
+  let { demo, theme = 'bumblebee', onScenario = () => {}, onStage = () => {} } = $props();
   const screens = [
     { id: 'signin', code: 'WHM-3', title: 'Авторизация и онбординг', group: 'Начало' },
     { id: 'home', code: 'WHM-4', title: 'Мои вещи', group: 'Хранение' },
@@ -29,8 +29,11 @@
 
 <svelte:head><title>Карта клиентских экранов · WHM D</title></svelte:head>
 
-<main class="preview">
-  <header><Brand /><Button href="#/home" variant="outline" size="sm">В приложение <ArrowRight size={16} aria-hidden="true" /></Button></header>
+<div class="preview">
+  <AppHeader {theme} homeHref="">
+    {#snippet actions()}<Button href="#/home" variant="outline" size="sm">В приложение <ArrowRight size={16} aria-hidden="true" /></Button>{/snippet}
+  </AppHeader>
+  <main class="preview-content">
   <div class="hero"><h1>Карта клиентских экранов</h1><p>Выберите экран или смените сценарий, чтобы посмотреть, как работает хранение.</p></div>
   <div class="layout">
     <div>
@@ -56,11 +59,12 @@
       </Card>
     </aside>
   </div>
-</main>
+  </main>
+</div>
 
 <style>
-  .preview { min-height: 100dvh; padding: 0 max(1rem, calc((100vw - 72rem) / 2)) 4rem; }
-  header { min-height: 4.5rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--ui-line); }
+  .preview { min-height: 100dvh; }
+  .preview-content { width: min(calc(100% - 2 * var(--layout-gutter)), var(--layout-width)); margin-inline: auto; padding-bottom: 4rem; }
   .hero { padding: clamp(2rem, 5vw, 4rem) 0; }
   h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.5rem); letter-spacing: -.055em; line-height: 1.12; }
   h2 { margin: 0 0 .85rem; font-size: 1.15rem; }

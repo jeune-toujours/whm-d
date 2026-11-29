@@ -1,8 +1,8 @@
 <script>
   import DialogFrame from '$lib/components/ui/dialog.svelte';
-  import Brand from '$lib/components/Brand.svelte';
+  import AppHeader from './src/components/AppHeader.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
-  import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, FileText, ListFilter, Moon, Package, Search, SearchX, Sun, TriangleAlert, Truck, X } from '@lucide/svelte';
+  import { ArrowRight, Check, ChevronDown, ChevronRight, FileText, ListFilter, Package, Search, SearchX, TriangleAlert, Truck, X } from '@lucide/svelte';
   import { tick, onMount } from 'svelte';
 
   /*
@@ -303,7 +303,7 @@
   let {
     live = false, initialOrderId = '', viewKey = '', onLoadPage = null, onLoadDetail = null, onSelectOrder = () => {},
     financialView = false, onLoadPayments = null, onPaymentReceipt = () => {}, onPaymentRetry = () => {}, onShowOrders = () => {}, onShowPayments = () => {},
-    userInitials = 'АМ', onOpenProfile = () => {},
+    onOpenProfile = () => {},
     orders = live ? [] : demoOrders,
     activeOrder = demoActiveOrder,
     initialTheme = 'bumblebee',
@@ -329,7 +329,7 @@
     catch { paymentError='Не удалось загрузить платежи. Повторите попытку.'; }
     finally { paymentLoading=false; }
   }
-  let theme = $state('bumblebee');
+  let theme = $derived(initialTheme);
   let searchQuery = $state('');
   let typeFilter = $state('all');
   let statusFilter = $state('all');
@@ -354,7 +354,6 @@
 
   $effect.pre(() => {
     if (initialized) return;
-    theme = initialTheme;
     initialized = true;
   });
 
@@ -377,7 +376,6 @@
     finally { if(sequence===requestSequence) loading=false; }
   }
   function moreHistory() { return loadPage({search:searchQuery,type:typeFilter,status:statusFilter,period:periodFilter,method:methodFilter,services:servicesOnly,sort:sortOrder},true); }
-  let isDark = $derived(theme === 'halloween');
   let selectedOrder = $derived(detailCache[selectedOrderId] || orders.find((order) => order.id === selectedOrderId) || null);
   let advancedFilterCount = $derived(
     Number(statusFilter !== 'all') +
@@ -472,11 +470,6 @@
       ? expandedCardIds.filter((id) => id !== orderId)
       : [...expandedCardIds, orderId];
     onTrack('history_items_toggled', { orderId, expanded: expandedCardIds.includes(orderId) });
-  }
-
-  function toggleTheme() {
-    theme = isDark ? 'bumblebee' : 'halloween';
-    window.dispatchEvent(new CustomEvent('whm-theme-change', { detail: theme }));
   }
 
   function openFilterSheet() {
@@ -620,28 +613,8 @@
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
-  <header class="app-header">
-    <button class="brand" type="button" aria-label="WHM D — на главный экран" onclick={onBack}>
-      <Brand />
-    </button>
-
-    <div class="header-actions">
-      <button
-        data-slot="button" class="theme-toggle {buttonVariants({ variant: 'outline', size: 'icon' })}"
-        type="button"
-        aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
-        title={isDark ? 'Светлая тема' : 'Тёмная тема'}
-        onclick={toggleTheme}
-      >
-        {#if isDark}
-          <Sun aria-hidden="true" />
-        {:else}
-          <Moon aria-hidden="true" />
-        {/if}
-      </button>
-      <button class="profile-button" type="button" aria-label={userInitials + ' — профиль'} onclick={onOpenProfile}>{userInitials}</button>
-    </div>
-  </header>
+  <AppHeader {theme} onBack={selectedOrder && !financialView ? closeOrder : onBack}
+    backLabel={selectedOrder && !financialView ? "Назад к истории" : "Назад"} onProfile={onOpenProfile} />
 
   <main class="history-shell">
     {#if live && financialView}
@@ -668,13 +641,6 @@
     {:else if selectedOrder}
       <section class="detail-view screen-enter" aria-labelledby="detail-title">
         {#if live && !selectedOrder.snapshotAvailable}<p class="inline-note">Для этого раннего тестового заказа снимок не сохранялся. Некоторые сведения восстановлены из текущих данных.</p>{/if}
-        <div class="detail-topbar">
-          <button data-slot="button" class="back-button {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Назад к истории" onclick={closeOrder}>
-            <ChevronLeft aria-hidden="true" />
-          </button>
-          <span>История заказов</span>
-        </div>
-
         <article class="detail-hero">
           <div class="detail-heading">
             <div>
@@ -1255,7 +1221,6 @@
 
   .whm-app {
     --page-gutter: clamp(1rem, 3vw, 2.5rem);
-    --header-height: 5.25rem;
     --content-max: 72rem;
     --reading-max: 61rem;
     --type-h1: clamp(2.25rem, 4.2vw, 4.1rem);
@@ -1291,35 +1256,14 @@
   .ambient-one { top: -17rem; right: -13rem; width: 38rem; height: 38rem; background: radial-gradient(circle, var(--primary-soft), transparent 68%); }
   .ambient-two { bottom: -21rem; left: -17rem; width: 44rem; height: 44rem; background: radial-gradient(circle, color-mix(in oklab, var(--color-secondary) 11%, transparent), transparent 67%); }
 
-  .app-header {
-    position: relative;
-    z-index: 20;
-    width: min(100%, var(--content-max));
-    height: var(--header-height);
-    margin: 0 auto;
-    padding: 0 var(--page-gutter);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .brand, .header-actions, .detail-topbar, .order-card-head, .section-heading-row, .type-badge,
+  .order-card-head, .section-heading-row, .type-badge,
   .status-pill, .method-row, .filter-bar, .type-filters, .search-field, .sort-field, .modal-head,
   .sheet-actions, .receipt-brand, .preview-badge, .finance-expand, .show-more-inline, .expand-button {
     display: flex;
     align-items: center;
   }
 
-  .brand { gap: 0.7rem; padding: 0; border: 0; background: transparent; cursor: pointer; }
-
-
-
-
-
-
-  .header-actions { gap: 0.65rem; }
-
-  .theme-toggle, .profile-button, .back-button, .icon-button {
+  .icon-button {
     width: 2.75rem;
     height: 2.75rem;
     display: grid;
@@ -1332,13 +1276,13 @@
     cursor: pointer;
     transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
   }
-  .theme-toggle:hover, .profile-button:hover, .back-button:hover, .icon-button:hover { border-color: var(--color-primary); background: var(--color-base-200); }
-  .theme-toggle:active, .profile-button:active, .back-button:active, .icon-button:active { transform: scale(0.96); }
-  .theme-toggle :global(svg), .back-button :global(svg), .icon-button :global(svg) { width: 1.2rem; height: 1.2rem; }
-  .profile-button { border-radius: 999px; background: var(--primary-soft); border-color: transparent; font-size: 0.72rem; font-weight: 800; }
+  .icon-button:hover { border-color: var(--color-primary); background: var(--color-base-200); }
+  .icon-button:active { transform: scale(0.96); }
+  .icon-button :global(svg) { width: 1.2rem; height: 1.2rem; }
 
-  .history-shell { width: min(calc(100% - (var(--page-gutter) * 2)), var(--content-max)); min-height: calc(100dvh - var(--header-height)); margin: 0 auto; padding-bottom: 4rem; }
+  .history-shell { width: min(calc(100% - (var(--page-gutter) * 2)), var(--content-max)); min-height: calc(100dvh - var(--layout-header-height)); margin: 0 auto; padding-bottom: 4rem; }
   .list-view, .detail-view { width: min(100%, var(--reading-max)); margin: 0 auto; }
+  .detail-view { padding-block-start: clamp(1.25rem, 3vw, 2rem); }
   .screen-enter { animation: screen-enter 260ms cubic-bezier(.2,.8,.2,1); }
   @keyframes screen-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
@@ -1451,7 +1395,6 @@
   .state-card p { margin-top: 0.55rem; max-width: 31rem; color: var(--soft-content); }
   .state-card button { margin-top: 1.2rem; }
 
-  .detail-topbar { gap: 0.75rem; padding: 1.2rem 0; color: var(--soft-content); font-size: 0.85rem; }
   .detail-hero, .detail-section { border: var(--border) solid var(--soft-border); border-radius: var(--radius-box); background: color-mix(in oklab, var(--color-base-100) 94%, transparent); }
   .detail-hero { padding: clamp(1.2rem, 3vw, 2rem); }
   .detail-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
@@ -1592,9 +1535,8 @@
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
   @media (max-width: 720px) {
-    .whm-app { --header-height: 4.5rem; --type-h1: clamp(2rem, 11vw, 3rem); }
+    .whm-app { --type-h1: clamp(2rem, 11vw, 3rem); }
     .history-shell { width: 100%; padding: 0 1rem 6rem; }
-    .app-header { padding: 0 1rem; }
     .page-heading { align-items: flex-start; padding: 1.2rem 0 1.4rem; }
     .order-count { width: 4.2rem; height: 4.2rem; }
     .active-order-banner { grid-template-columns: auto 1fr auto; }
@@ -1616,7 +1558,6 @@
     .mini-status { grid-column: 2; width: max-content; margin-top: -0.25rem; }
     .payment-summary { display: grid; gap: 0.2rem; }
     .service-tags { overflow-x: auto; scrollbar-width: none; }
-    .detail-topbar { padding-top: 0.75rem; }
     .detail-heading { display: grid; }
     .detail-heading .status-pill { justify-self: start; }
     .hero-facts { grid-template-columns: 1fr; }

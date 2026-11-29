@@ -1,9 +1,9 @@
 <script>
   import Input from '$lib/components/ui/input.svelte';
   import DialogFrame from '$lib/components/ui/dialog.svelte';
-  import Brand from '$lib/components/Brand.svelte';
+  import AppHeader from './src/components/AppHeader.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
-  import { ChevronLeft, Moon, Sun, TriangleAlert, X } from '@lucide/svelte';
+  import { TriangleAlert, X } from '@lucide/svelte';
   /*
    * WHM-13 — Профиль и Биллинг
    *
@@ -123,7 +123,7 @@
     onDeleteAccount = async () => ({ ok: true })
   } = $props();
 
-  let theme = $state('bumblebee');
+  let theme = $derived(initialTheme);
   let initialized = $state(false);
 
   let loading = $state(true);
@@ -173,7 +173,6 @@
 
   $effect.pre(() => {
     if (initialized) return;
-    theme = initialTheme;
     initialized = true;
   });
 
@@ -206,11 +205,6 @@
 
   function formatMoney(value) {
     return new Intl.NumberFormat('ru-RU').format(value) + ' ₽';
-  }
-
-  function toggleTheme() {
-    theme = isDark ? 'bumblebee' : 'halloween';
-    window.dispatchEvent(new CustomEvent('whm-theme-change', { detail: theme }));
   }
 
   function openEdit() {
@@ -448,7 +442,6 @@
     }
   }
 
-  let isDark = $derived(theme === 'halloween');
   let fullName = $derived(`${firstName} ${lastName}`.trim() || 'Клиент');
   let editFormattedPhone = $derived(formatPhoneDigits(editPhoneDigits));
   let maskedPendingPhone = $derived(formatPhoneDigits(pendingPhoneDigits));
@@ -463,26 +456,7 @@
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
-  <header class="app-header">
-    <button data-slot="button" class="back-button {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Назад" onclick={onGoBack}>
-      <ChevronLeft aria-hidden="true" />
-    </button>
-    <div class="brand" aria-label="Клиентский интерфейс">
-      <Brand />
-    </div>
-    <button
-      data-slot="button" class="icon-button {buttonVariants({ variant: 'outline', size: 'icon' })}"
-      type="button"
-      aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
-      onclick={toggleTheme}
-    >
-      {#if isDark}
-        <Sun aria-hidden="true" />
-      {:else}
-        <Moon aria-hidden="true" />
-      {/if}
-    </button>
-  </header>
+  <AppHeader {theme} onBack={onGoBack} />
 
   <main class="page-shell profile-shell">
     <div class="page-heading">
@@ -780,7 +754,6 @@
 
   .whm-app {
     --page-gutter: clamp(1rem, 3vw, 2.5rem);
-    --header-height: 4.75rem;
     --content-max: 46rem;
     --type-h1: clamp(1.9rem, 3.2vw, 2.6rem);
     --type-heading: clamp(1.1rem, 1.8vw, 1.35rem);
@@ -809,36 +782,6 @@
   .ambient { position: fixed; z-index: -1; border-radius: 999px; pointer-events: none; opacity: 0.5; }
   .ambient-one { top: -14rem; right: -12rem; width: 30rem; height: 30rem; background: radial-gradient(circle, var(--primary-faint), transparent 68%); }
   .ambient-two { bottom: -16rem; left: -14rem; width: 34rem; height: 34rem; background: radial-gradient(circle, color-mix(in oklab, var(--color-secondary) 10%, transparent), transparent 67%); }
-
-  .app-header {
-    position: relative;
-    z-index: 20;
-    width: min(100%, var(--content-max));
-    height: var(--header-height);
-    margin: 0 auto;
-    padding: 0 var(--page-gutter);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .brand { display: flex; align-items: center; gap: 0.6rem; }
-
-
-
-
-
-  .back-button, .icon-button {
-    width: 2.6rem; height: 2.6rem; display: grid; place-items: center; flex: 0 0 auto;
-    border: var(--border) solid var(--soft-border); border-radius: var(--radius-field);
-    background: color-mix(in oklab, var(--color-base-100) 88%, transparent);
-    color: var(--color-base-content); cursor: pointer;
-    transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
-  }
-  .back-button:hover, .icon-button:hover { border-color: var(--color-primary); background: var(--color-base-200); }
-  .back-button:active, .icon-button:active { transform: scale(0.96); }
-  .back-button :global(svg), .icon-button :global(svg) { width: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
   .page-shell { width: min(calc(100% - (var(--page-gutter) * 2)), var(--content-max)); margin: 0 auto 3rem; }
   .page-heading { margin-top: 1.25rem; }
@@ -985,7 +928,6 @@
 
 
   @media (max-width: 640px) {
-    .app-header { padding: 0 1rem; }
     .page-shell { width: calc(100% - 2rem); }
     .payment-item { grid-template-columns: 1fr; text-align: left; }
     .field-list dd { text-align: left; }

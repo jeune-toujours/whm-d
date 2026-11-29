@@ -2,9 +2,9 @@
   import StorageSummary from './src/components/StorageSummary.svelte';
   import ProductImage from './src/components/ProductImage.svelte';
   import { itemImageSlot, itemPhoto } from './src/product-images.js';
-  import Brand from '$lib/components/Brand.svelte';
+  import AppHeader from './src/components/AppHeader.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
-  import { ArrowRight, ChevronRight, CircleHelp, Moon, RefreshCw, Search, Sun, TriangleAlert, User, Warehouse } from '@lucide/svelte';
+  import { ArrowRight, ChevronRight, RefreshCw, Search, TriangleAlert, Warehouse } from '@lucide/svelte';
   import { tick, onMount } from 'svelte';
 
   /*
@@ -115,7 +115,7 @@
     onOpenSupport = () => {}
   } = $props();
 
-  let theme = $state('bumblebee');
+  let theme = $derived(initialTheme);
   let initialized = $state(false);
   let loading = $state(true);
   let loadError = $state(false);
@@ -131,7 +131,6 @@
 
   $effect.pre(() => {
     if (initialized) return;
-    theme = initialTheme;
     initialized = true;
   });
 
@@ -166,11 +165,6 @@
     } finally {
       refreshing = false;
     }
-  }
-
-  function toggleTheme() {
-    theme = isDark ? 'bumblebee' : 'halloween';
-    window.dispatchEvent(new CustomEvent('whm-theme-change', { detail: theme }));
   }
 
   function formatMoney(value) {
@@ -230,32 +224,7 @@
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
-  <header class="app-header">
-    <div class="brand" aria-label="Клиентский интерфейс">
-      <Brand wordmark dark={isDark} />
-    </div>
-
-    <div class="header-actions">
-      <button data-slot="button" class="icon-button {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Поддержка" onclick={onOpenSupport}>
-        <CircleHelp aria-hidden="true" />
-      </button>
-      <button
-        data-slot="button" class="icon-button {buttonVariants({ variant: 'outline', size: 'icon' })}"
-        type="button"
-        aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
-        onclick={toggleTheme}
-      >
-        {#if isDark}
-          <Sun aria-hidden="true" />
-        {:else}
-          <Moon aria-hidden="true" />
-        {/if}
-      </button>
-      <button data-slot="button" class="icon-button {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Профиль и биллинг" onclick={onOpenProfile}>
-        <User aria-hidden="true" />
-      </button>
-    </div>
-  </header>
+  <AppHeader {theme} onSupport={onOpenSupport} onProfile={onOpenProfile} />
 
   <main class="dashboard-shell">
     <div class="page-heading">
@@ -413,7 +382,6 @@
 
   .whm-app {
     --page-gutter: clamp(1rem, 3vw, 2.5rem);
-    --header-height: 5.25rem;
     --content-max: 72rem;
     --type-h1: clamp(2rem, 3.6vw, 3rem);
     --type-heading: clamp(1.2rem, 2vw, 1.6rem);
@@ -462,60 +430,6 @@
     width: 38rem;
     height: 38rem;
     background: radial-gradient(circle, color-mix(in oklab, var(--color-secondary) 11%, transparent), transparent 67%);
-  }
-
-  .app-header {
-    position: relative;
-    z-index: 20;
-    width: min(100%, var(--content-max));
-    height: var(--header-height);
-    margin: 0 auto;
-    padding: 0 var(--page-gutter);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-  }
-
-  .header-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-  }
-
-  .icon-button {
-    width: 2.75rem;
-    height: 2.75rem;
-    display: grid;
-    place-items: center;
-    flex: 0 0 auto;
-    padding: 0;
-    border: var(--border) solid var(--soft-border);
-    border-radius: var(--radius-field);
-    background: color-mix(in oklab, var(--color-base-100) 88%, transparent);
-    color: var(--color-base-content);
-    cursor: pointer;
-    transition: border-color 180ms ease, background 180ms ease;
-  }
-
-  .icon-button:hover {
-    border-color: var(--color-primary);
-    background: var(--color-base-200);
-  }
-
-  .icon-button :global(svg) {
-    width: 1.2rem;
-    height: 1.2rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
   }
 
   .dashboard-shell {
@@ -973,9 +887,6 @@
 
 
   @media (max-width: 720px) {
-    .app-header {
-      padding: 0 1rem;
-    }
 
     .dashboard-shell {
       width: calc(100% - 2rem);

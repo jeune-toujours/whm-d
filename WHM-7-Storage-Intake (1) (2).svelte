@@ -4,9 +4,9 @@
   import VisitCalendar from './src/components/VisitCalendar.svelte';
   import { itemImageSlot } from './src/product-images.js';
   import DialogFrame from '$lib/components/ui/dialog.svelte';
-  import Brand from '$lib/components/Brand.svelte';
+  import AppHeader from './src/components/AppHeader.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
-  import { Archive, ArrowRight, Check, ChevronLeft, ChevronRight, CircleHelp, Copy, ImagePlus, MapPin, Minus, Moon, Plus, Sun, User, Warehouse, X } from '@lucide/svelte';
+  import { Archive, ArrowRight, Check, ChevronRight, CircleHelp, Copy, ImagePlus, MapPin, Minus, Plus, User, Warehouse, X } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import { nationalPhone, formatNationalPhone, courierAddress } from './src/courier-fields.js';
 
@@ -37,7 +37,6 @@
 
   const DRAFT_KEY = draftKey || 'whm-7-storage-intake-draft';
   const draftStorage = live ? sessionStorage : localStorage;
-  const THEME_KEY = 'whm-theme';
 
   const demoBoxItems = [
     {
@@ -176,7 +175,7 @@
   let addressCatalog = $derived(live ? config.addresses : demoAddressCatalog);
   let warehouse = $derived(live ? config.warehouses[0] : demoWarehouse);
   let serverQuote = $state(null), quoting = $state(false), operationKey = $state(crypto.randomUUID()), createdOrderID = $state(''), oversizeFile = $state(null);
-  let theme = $state(initialTheme);
+  let theme = $derived(initialTheme);
   let view = $state(startAtService ? 'service' : 'home');
   let direction = $state('forward');
   let mounted = $state(false);
@@ -294,17 +293,8 @@
 
   onMount(() => {
     mounted = true;
-    const savedTheme = localStorage.getItem(THEME_KEY);
-    if (savedTheme === 'bumblebee' || savedTheme === 'halloween') {
-      theme = savedTheme;
-    }
     hasDraft = Boolean(draftStorage.getItem(DRAFT_KEY));
     if (startAtService && hasDraft) resumeDraft();
-  });
-
-  $effect(() => {
-    if (!mounted || typeof localStorage === 'undefined') return;
-    localStorage.setItem(THEME_KEY, theme);
   });
 
   $effect(() => {
@@ -387,11 +377,6 @@
     if (result?.ok === false) showToast(result.message, true); else serverQuote = result?.quote || null;
     quoting = false;
   }
-  function toggleTheme() {
-    theme = isDark ? 'bumblebee' : 'halloween';
-    window.dispatchEvent(new CustomEvent('whm-theme-change', { detail: theme }));
-  }
-
   function resetFlow() {
     service = '';
     deliveryMode = '';
@@ -841,29 +826,7 @@
 
   {#if view === 'home'}
     <section class="home-screen" aria-labelledby="home-title">
-      <header class="home-topbar">
-        <a class="brand" href="#home" aria-label="Клиентский интерфейс — главная">
-          <Brand />
-        </a>
-        <div class="topbar-actions">
-          <button
-            type="button"
-            data-slot="button" class="icon-button {buttonVariants({ variant: 'outline', size: 'icon' })}"
-            aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
-            title={isDark ? 'Светлая тема' : 'Тёмная тема'}
-            onclick={toggleTheme}
-          >
-            {#if isDark}
-              <Sun aria-hidden="true" />
-            {:else}
-              <Moon aria-hidden="true" />
-            {/if}
-          </button>
-          <button type="button" class="avatar-button" aria-label="Открыть профиль">
-            {customerName.slice(0, 1).toUpperCase()}
-          </button>
-        </div>
-      </header>
+      <AppHeader {theme} />
 
       <main class="home-content">
         <section class="home-hero">
@@ -929,6 +892,7 @@
       </nav>
     </section>
   {:else if view === 'success'}
+    <AppHeader {theme} />
     <main class="success-screen" aria-labelledby="success-title">
       <div data-slot="card" class="success-card">
         <div class="success-art"><ProductImage slot="request-confirmed" eager /></div>
@@ -961,57 +925,8 @@
     </main>
   {:else}
     <section class="wizard-shell">
-      <header class="wizard-header">
-        <div class="header-side">
-          {#if view !== 'service'}
-            <button
-              type="button"
-              data-slot="button" class="icon-button {buttonVariants({ variant: 'outline', size: 'icon' })}"
-              aria-label="Назад"
-              onclick={goBack}
-            >
-              <ChevronLeft aria-hidden="true" />
-            </button>
-          {:else}
-            <span class="header-spacer"></span>
-          {/if}
-        </div>
-
-        <div class="progress-wrap" aria-label={'Шаг ' + progressStep + ' из 6'}>
-          <span>Шаг {progressStep} из 6</span>
-          <div class="progress-dots" aria-hidden="true">
-            {#each [1, 2, 3, 4, 5, 6] as step}
-              <span
-                class:active={step === progressStep}
-                class:complete={step < progressStep}
-              ></span>
-            {/each}
-          </div>
-        </div>
-
-        <div class="header-side end">
-          <button
-            type="button"
-            data-slot="button" class="icon-button small-theme {buttonVariants({ variant: 'outline', size: 'icon' })}"
-            aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
-            onclick={toggleTheme}
-          >
-            {#if isDark}
-              <Sun aria-hidden="true" />
-            {:else}
-              <Moon aria-hidden="true" />
-            {/if}
-          </button>
-          <button
-            type="button"
-            data-slot="button" class="icon-button {buttonVariants({ variant: 'outline', size: 'icon' })}"
-            aria-label="Закрыть оформление"
-            onclick={requestExit}
-          >
-            <X aria-hidden="true" />
-          </button>
-        </div>
-      </header>
+      <AppHeader {theme} homeHref="" onBack={view === 'service' ? undefined : goBack}
+        onClose={requestExit} step={progressStep} totalSteps={6} sticky />
 
       {#key view}
         <main
@@ -2164,7 +2079,6 @@
   }
 
   .media-label,
-  .progress-wrap > span,
   .button-note,
   .nav-item span,
   .inline-hint,
@@ -2201,32 +2115,7 @@
     background: var(--color-base-100);
   }
 
-  .home-topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: min(100%, 72rem);
-    margin: 0 auto;
-    padding: 1rem;
-  }
-
-  .brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.65rem;
-    color: var(--color-base-content);
-    font-weight: 800;
-    text-decoration: none;
-  }
-
-  .topbar-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .icon-button,
-  .avatar-button {
+  .icon-button {
     display: grid;
     flex: 0 0 auto;
     width: 2.75rem;
@@ -2245,11 +2134,6 @@
     height: 1.25rem;
   }
 
-  .avatar-button {
-    background: var(--color-base-content);
-    color: var(--color-base-100);
-    font-weight: 700;
-  }
 
   .home-content {
     display: flex;
@@ -2447,72 +2331,8 @@
     background: var(--color-base-100);
   }
 
-  .wizard-header {
-    position: sticky;
-    z-index: 30;
-    top: 0;
-    display: grid;
-    min-height: 4.75rem;
-    padding: max(0.75rem, env(safe-area-inset-top)) 1rem 0.75rem;
-    grid-template-columns: 5.75rem 1fr 5.75rem;
-    align-items: center;
-    border-bottom: var(--border) solid var(--muted-border);
-    background: color-mix(in oklab, var(--color-base-100) 94%, transparent);
-    backdrop-filter: blur(16px);
-  }
-
-  .header-side {
-    display: flex;
-    align-items: center;
-  }
-
-  .header-side.end {
-    justify-content: flex-end;
-    gap: 0.35rem;
-  }
-
-  .header-spacer {
-    width: 2.75rem;
-  }
-
-  .small-theme {
-    display: none;
-  }
-
-  .progress-wrap {
-    display: flex;
-    align-items: center;
-    flex-direction: column;
-    gap: 0.35rem;
-    color: var(--soft-content);
-    font-weight: 600;
-  }
-
-  .progress-dots {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-  }
-
-  .progress-dots span {
-    width: 1.25rem;
-    height: 0.25rem;
-    border-radius: 999px;
-    background: var(--color-base-300);
-    transition: width 180ms ease, background 180ms ease;
-  }
-
-  .progress-dots span.active {
-    width: 2rem;
-    background: var(--color-primary);
-  }
-
-  .progress-dots span.complete {
-    background: color-mix(in oklab, var(--color-primary) 70%, var(--color-base-300));
-  }
-
   .wizard-screen {
-    min-height: calc(100dvh - 4.75rem);
+    min-height: calc(100dvh - var(--layout-header-height));
   }
 
   .slide-forward {
@@ -2548,7 +2368,7 @@
   .screen-content {
     display: flex;
     width: min(100%, 52rem);
-    min-height: calc(100dvh - 4.75rem);
+    min-height: calc(100dvh - var(--layout-header-height));
     margin: 0 auto;
     padding: 1.5rem 1rem 1.25rem;
     flex-direction: column;
@@ -3864,7 +3684,6 @@
   }
 
   @media (min-width: 38rem) {
-    .home-topbar,
     .home-content {
       padding-inline: 1.5rem;
     }
@@ -3878,13 +3697,7 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .small-theme {
-      display: grid;
-    }
 
-    .wizard-header {
-      grid-template-columns: 7rem 1fr 7rem;
-    }
 
     .screen-content {
       padding: 2rem 1.5rem 1.5rem;
@@ -3952,14 +3765,7 @@
   }
 
   @media (max-width: 24rem) {
-    .wizard-header {
-      grid-template-columns: 3rem 1fr 3rem;
-      padding-inline: 0.65rem;
-    }
 
-    .header-side.end .small-theme {
-      display: none;
-    }
 
     .screen-content {
       padding: 1.1rem 0.75rem 0;

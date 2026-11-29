@@ -5,7 +5,7 @@
   import BackButton from './BackButton.svelte';
 
   let {
-    theme = 'bumblebee', homeHref = '#/home', onBack, backLabel = 'Назад',
+    theme = 'bumblebee', homeHref = '#/home', mobileBrand = false, onBack, backLabel = 'Назад',
     onSupport, supportLabel = 'Поддержка', onProfile, onClose, closeLabel = 'Закрыть оформление',
     onBrand, step, totalSteps, sticky = false, actions,
   } = $props();
@@ -22,11 +22,11 @@
   <div class="leading">
     {#if onBack}<BackButton {onBack} label={backLabel} />{/if}
     {#if onBrand}
-      <button class="brand" type="button" aria-label="HIVEBOX.PRO — на главную" onclick={onBrand}><Brand wordmark {dark} /></button>
+      <button class="brand" class:desktop-only={!mobileBrand} type="button" aria-label="HIVEBOX.PRO — на главную" onclick={onBrand}><Brand wordmark {dark} /></button>
     {:else if homeHref}
-      <a class="brand" href={homeHref} aria-label="HIVEBOX.PRO — на главную"><Brand wordmark {dark} /></a>
+      <a class="brand" class:desktop-only={!mobileBrand} href={homeHref} aria-label="HIVEBOX.PRO — на главную"><Brand wordmark {dark} /></a>
     {:else}
-      <span class="brand"><Brand wordmark {dark} /></span>
+      <span class="brand" class:desktop-only={!mobileBrand}><Brand wordmark {dark} /></span>
     {/if}
   </div>
 
@@ -97,16 +97,19 @@
     justify-items: center;
     gap: .35rem;
     color: var(--ui-muted-foreground);
-    font-size: .75rem;
+    font-size: var(--type-meta);
     font-weight: 650;
     white-space: nowrap;
   }
   .segments { display: flex; gap: .2rem; }
   .segments span { width: .45rem; height: .25rem; border-radius: 999px; background: var(--ui-line); }
   .segments span.complete { background: var(--ui-primary); }
+  @media (width < 40rem) {
+    .brand.desktop-only { display: none; }
+  }
   @media (min-width: 40rem) {
     .app-header { gap: .75rem; }
-    .progress { font-size: .85rem; }
+    .progress { font-size: var(--type-caption); }
     .segments { gap: .3rem; }
     .segments span { width: .9rem; }
   }

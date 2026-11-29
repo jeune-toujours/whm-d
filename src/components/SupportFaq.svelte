@@ -50,7 +50,7 @@
 
 <style>
   :global(.faq-panel[data-slot="card"]) { padding: clamp(1rem, 2.4vw, 1.5rem); min-width: 0; }
-  h2 { margin: 0 0 .65rem; font-size: 1.25rem; }
+  h2 { margin: 0 0 .65rem; }
   details { border-block-start: 1px solid var(--ui-line); }
   summary { display: flex; align-items: center; justify-content: space-between; gap: .8rem; min-height: 3rem; padding: .55rem .2rem; cursor: pointer; font-weight: 650; touch-action: manipulation; overflow-wrap: anywhere; }
   summary::-webkit-details-marker { display: none; }

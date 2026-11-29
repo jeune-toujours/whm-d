@@ -22,6 +22,13 @@
   --layout-gutter: clamp(1rem, 3vw, 2.5rem);
   --layout-inset: max(var(--layout-gutter), calc((100% - var(--layout-width)) / 2));
   --layout-header-height: 4.5rem;
+  --type-h1: clamp(2rem, 1.65rem + 1.75vw, 2.75rem);
+  --type-heading: clamp(1.25rem, 1.125rem + .5vw, 1.5rem);
+  --type-card: 1.125rem;
+  --type-body: 1rem;
+  --type-secondary: .875rem;
+  --type-caption: .8125rem;
+  --type-meta: .75rem;
   color-scheme: light;
   --ui-background: #f8f8f5;
   --ui-card: #fff;
@@ -52,6 +59,11 @@
 }
 
 @layer base {
+  body { font-size: var(--type-body); line-height: 1.5; }
+  h1 { font-size: var(--type-h1); font-weight: 800; line-height: 1.12; letter-spacing: -.03em; }
+  h2 { font-size: var(--type-heading); font-weight: 750; line-height: 1.25; letter-spacing: -.02em; }
+  h3 { font-size: var(--type-card); font-weight: 700; line-height: 1.3; }
+  small { font-size: var(--type-caption); line-height: 1.4; }
   .whm-app {
     --radius-selector: 1rem;
     --radius-field: 0.5rem;
@@ -126,6 +138,11 @@
     box-shadow: var(--ui-shadow);
   }
   :is(h1, h2, h3) { text-wrap: balance; }
+  :where(.text-field, .field-label, .live-shell label) { font-size: var(--type-secondary); }
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], .otp-cell), textarea, select) {
+    font-size: var(--type-body);
+    line-height: 1.5;
+  }
   :is(button, a, input, select, textarea) { touch-action: manipulation; }
   :focus-visible, :is(input, select, textarea):focus {
     outline: 2px solid var(--ui-ring);
@@ -159,7 +176,7 @@
     padding: .8rem; overflow: hidden; border-radius: .85rem;
     background: var(--ui-muted);
   }
-  .whm-app .dashboard-shell .greeting { color: var(--ui-muted-foreground); margin: 0 0 .3rem; font-size: .9rem; }
+  .whm-app .dashboard-shell .greeting { color: var(--ui-muted-foreground); margin: 0 0 .3rem; font-size: var(--type-secondary); }
   .client-layout { min-height: 100dvh; display: flex; flex-direction: column; background: var(--ui-background); }
   .client-layout > :is(.whm-app, .live-page, .detail-page, .subscription-page, .page, .info, .preview) { flex: 1; min-height: 0; }
   .client-layout > .auth-page { min-height: min(80dvh, 42rem); }
@@ -172,7 +189,6 @@
   .client-layout :is(.dashboard-shell, .profile-shell, .history-shell, .support-shell, .order-shell, .flow-shell) { overflow-wrap: anywhere; }
   .client-layout :is(.profile-shell, .support-shell) { padding-block-start: clamp(1.25rem, 3vw, 2.25rem); }
   .client-layout :is(.profile-shell, .support-shell) .page-heading { margin-block-start: 0; }
-  .client-layout :is(.profile-shell, .support-shell) h1 { font-size: clamp(1.85rem, 3.4vw, 2.65rem); }
   .client-layout .support-grid { display: grid; gap: 1.5rem; align-items: start; margin-block-start: 1.35rem; }
   .client-layout .support-grid .type-grid { margin: 0; }
   .client-layout .support-grid .type-card { min-width: 0; }

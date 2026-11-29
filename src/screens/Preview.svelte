@@ -66,8 +66,8 @@
   .preview { min-height: 100dvh; }
   .preview-content { width: min(calc(100% - 2 * var(--layout-gutter)), var(--layout-width)); margin-inline: auto; padding-bottom: 4rem; }
   .hero { padding: clamp(2rem, 5vw, 4rem) 0; }
-  h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.5rem); letter-spacing: -.055em; line-height: 1.12; }
-  h2 { margin: 0 0 .85rem; font-size: 1.15rem; }
+  h1 { margin: 0; }
+  h2 { margin: 0 0 .85rem; }
   p, dt, small { color: var(--ui-muted-foreground); }
   .hero p { max-width: 38rem; }
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, .45fr); gap: 2rem; }
@@ -76,14 +76,14 @@
   .screen-card { position: relative; padding: 1.1rem; display: grid; gap: .55rem; border: 1px solid var(--ui-line); border-radius: .8rem; background: var(--ui-card); color: inherit; text-decoration: none; }
   .screen-card:hover { border-color: var(--ui-ring); }
   .screen-card :global(svg) { position: absolute; right: 1rem; top: 1rem; }
-  small { font-size: .72rem; font-weight: 650; }
+  small { font-size: var(--type-meta); font-weight: 650; }
   aside, .stage-list { display: grid; align-content: start; gap: .6rem; }
   :global(.demo-card[data-slot="card"]) { padding: 1.25rem; }
   .switch { display: flex; gap: .25rem; }
   dl { margin: .75rem 0; }
-  dl div { display: flex; justify-content: space-between; gap: .6rem; border-bottom: 1px solid var(--ui-line); padding: .6rem 0; font-size: .82rem; }
+  dl div { display: flex; justify-content: space-between; gap: .6rem; border-bottom: 1px solid var(--ui-line); padding: .6rem 0; font-size: var(--type-caption); }
   dd { margin: 0; font-weight: 650; }
-  aside p { font-size: .8rem; line-height: 1.5; }
+  aside p { font-size: var(--type-caption); line-height: 1.5; }
   @media(max-width: 700px) { .layout { grid-template-columns: 1fr; } }
   @media(max-width: 450px) { .screen-grid { grid-template-columns: 1fr; } }
 </style>

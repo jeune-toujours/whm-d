@@ -48,7 +48,7 @@
     border-radius: 1.25rem;
     color: var(--ui-muted-foreground);
     text-decoration: none;
-    font-size: clamp(.68rem, 2.9vw, .83rem);
+    font-size: clamp(var(--type-meta), 2.9vw, var(--type-caption));
     line-height: 1.2;
     text-align: center;
   }

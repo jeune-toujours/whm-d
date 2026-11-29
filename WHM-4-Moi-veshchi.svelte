@@ -224,7 +224,7 @@
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
-  <AppHeader {theme} onSupport={onOpenSupport} onProfile={onOpenProfile} />
+  <AppHeader {theme} mobileBrand onSupport={onOpenSupport} onProfile={onOpenProfile} />
 
   <main class="dashboard-shell">
     <div class="page-heading">
@@ -383,10 +383,6 @@
   .whm-app {
     --page-gutter: clamp(1rem, 3vw, 2.5rem);
     --content-max: 72rem;
-    --type-h1: clamp(2rem, 3.6vw, 3rem);
-    --type-heading: clamp(1.2rem, 2vw, 1.6rem);
-    --type-body: 1rem;
-    --type-caption: 0.75rem;
     --soft-border: color-mix(in oklab, var(--color-base-content) 12%, transparent);
     --muted-border: color-mix(in oklab, var(--color-base-content) 7%, transparent);
     --soft-content: color-mix(in oklab, var(--color-base-content) 62%, transparent);
@@ -444,9 +440,6 @@
 
   .page-heading h1 {
     margin: 0;
-    font-size: var(--type-h1);
-    font-weight: 810;
-    letter-spacing: -0.03em;
   }
 
   .page-heading p {
@@ -860,7 +853,6 @@
 
   .empty-state h2 {
     margin: 0.4rem 0 0;
-    font-size: var(--type-heading);
   }
 
   .empty-state p {

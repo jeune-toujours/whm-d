@@ -456,7 +456,7 @@
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
-  <AppHeader {theme} onBack={goBack} />
+  <AppHeader {theme} mobileBrand={screen === 'select'} onBack={goBack} />
 
   <main class="page-shell support-shell">
     {#if screen === 'select'}
@@ -696,10 +696,6 @@
   .whm-app {
     --page-gutter: clamp(1rem, 3vw, 2.5rem);
     --content-max: 46rem;
-    --type-h1: clamp(1.9rem, 3.2vw, 2.6rem);
-    --type-heading: clamp(1.1rem, 1.8vw, 1.35rem);
-    --type-body: 1rem;
-    --type-caption: 0.75rem;
     --soft-border: color-mix(in oklab, var(--color-base-content) 12%, transparent);
     --muted-border: color-mix(in oklab, var(--color-base-content) 7%, transparent);
     --soft-content: color-mix(in oklab, var(--color-base-content) 62%, transparent);
@@ -726,7 +722,7 @@
 
   .page-shell { width: min(calc(100% - (var(--page-gutter) * 2)), var(--content-max)); margin: 0 auto 3rem; }
   .page-heading { margin-top: 1.25rem; }
-  .page-heading h1 { margin: 0; font-size: var(--type-h1); font-weight: 800; letter-spacing: -0.02em; }
+  .page-heading h1 { margin: 0; }
   .page-heading p { margin: 0.4rem 0 0; color: var(--soft-content); }
 
   .type-grid { margin-top: 1.5rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
@@ -741,8 +737,8 @@
     background: var(--primary-faint); color: var(--color-base-content);
   }
   .type-icon :global(svg) { width: 1.3rem; fill: none; stroke: currentColor; stroke-width: 1.7; }
-  .type-card strong { font-size: var(--type-heading); }
-  .type-caption { color: var(--soft-content); font-size: var(--type-caption); }
+  .type-card strong { font-size: var(--type-card); line-height: 1.3; }
+  .type-caption { color: var(--soft-content); font-size: var(--type-secondary); }
 
   .link-button {
     padding: 0; border: 0; background: transparent; color: var(--color-base-content);
@@ -751,7 +747,7 @@
   .link-button:hover { color: var(--color-primary); }
   .link-button.standalone { margin-top: 1.5rem; display: block; }
 
-  .text-field { display: grid; gap: 0.4rem; margin-top: 1.1rem; color: var(--soft-content); font-size: var(--type-caption); font-weight: 700; }
+  .text-field { display: grid; gap: 0.4rem; margin-top: 1.1rem; color: var(--soft-content); font-size: var(--type-secondary); font-weight: 700; }
   .text-field select, .text-field textarea {
     padding: 0.75rem 0.8rem; border: var(--border) solid var(--soft-border); border-radius: var(--radius-field);
     outline: 0; background: var(--color-base-100); color: var(--color-base-content); resize: vertical;
@@ -764,7 +760,7 @@
   }
   .field-error { color: var(--color-error); font-weight: 700; }
 
-  .field-label { color: var(--soft-content); font-size: var(--type-caption); font-weight: 700; }
+  .field-label { color: var(--soft-content); font-size: var(--type-secondary); font-weight: 700; }
   .field-caption { color: var(--faint-content); font-size: var(--type-caption); }
 
   .attachments { margin-top: 1.1rem; display: grid; gap: 0.6rem; }
@@ -774,7 +770,7 @@
     border-radius: 999px; background: var(--color-base-200); font-size: var(--type-caption);
     color: var(--color-base-content);
   }
-  .attachment-chip button { border: 0; background: transparent; color: var(--soft-content); cursor: pointer; font-size: 1rem; line-height: 1; }
+  .attachment-chip button { border: 0; background: transparent; color: var(--soft-content); cursor: pointer; font-size: var(--type-body); line-height: 1; }
 
   .inline-note { margin-top: 0.75rem; color: var(--soft-content); font-size: var(--type-caption); }
   .inline-note.warning { color: var(--color-error); font-weight: 700; }
@@ -817,8 +813,8 @@
     background: var(--color-success); color: white; margin-bottom: 0.5rem;
   }
   .confirmation-icon :global(svg) { width: 1.7rem; fill: none; stroke: currentColor; stroke-width: 2.4; }
-  .confirmation-card h1 { margin: 0; font-size: var(--type-h1); }
-  .confirmation-card p { margin: 0; color: var(--soft-content); font-size: var(--type-caption); }
+  .confirmation-card h1 { margin: 0; }
+  .confirmation-card p { margin: 0; color: var(--soft-content); }
   .ticket-id { font-size: var(--type-heading); font-weight: 800; }
   .confirmation-actions { margin-top: 1.25rem; width: 100%; display: grid; gap: 0.6rem; }
 
@@ -855,7 +851,7 @@
   }
   .thread-message.from-support { justify-self: end; background: var(--primary-faint); }
   .thread-author { display: block; margin-bottom: 0.25rem; font-weight: 700; font-size: var(--type-caption); }
-  .thread-message p { margin: 0 0 0.35rem; font-size: var(--type-caption); }
+  .thread-message p { margin: 0 0 0.35rem; }
 
   @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
 

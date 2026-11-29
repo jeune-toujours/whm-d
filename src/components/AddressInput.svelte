@@ -136,6 +136,6 @@
   }
   .address-options button + button { border-top: 1px solid var(--ui-line); }
   .address-options button:hover, .address-options [aria-selected="true"] { background: var(--ui-muted); }
-  .address-status { display: block; color: var(--ui-muted-foreground); font-size: .8rem; }
+  .address-status { display: block; color: var(--ui-muted-foreground); font-size: var(--type-caption); }
   .address-status:not(:empty) { margin-block-start: .35rem; }
 </style>

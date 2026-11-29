@@ -34,10 +34,10 @@
     border-color: #423e32; color: #f7f5eb;
   }
   .balance, .billing { display: grid; gap: .5rem; }
-  .balance > span, .storage-meta { font-size: .82rem; color: #dad7c9; }
+  .balance > span, .storage-meta { font-size: var(--type-caption); color: #dad7c9; }
   .balance .label { font-weight: 650; color: #f4d56b; }
   .balance strong { font-size: clamp(2rem,4vw,3.2rem); letter-spacing: -.05em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  small { font-size: .95rem; font-weight: 500; letter-spacing: 0; color: #dad7c9; }
+  small { font-size: var(--type-body); font-weight: 500; letter-spacing: 0; color: #dad7c9; }
   .storage-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .5rem; }
   .billing { flex-shrink: 0; justify-items: end; }
   :global(.storage-summary .summary-refresh) { position: absolute; inset: .65rem .65rem auto auto; background: #35342c; color: #eeeadd; border-color: #555245; }

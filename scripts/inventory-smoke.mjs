@@ -45,6 +45,9 @@ export async function verifyInventoryFlow({panel,context,backend,itemID}) {
   await scanBarcode(panel,first,'Добавить найденный код',unaccounted);
   await first.getByLabel('Комментарий к проверке').fill('Проверка: обнаружен неучтённый предмет.');
   // Saving must include a camera-filled code even without the optional Add button.
+  const saveFirst=first.getByRole('button',{name:'Сохранить проверку',exact:true});
+  assert.equal(await saveFirst.isEnabled(),false,'A scanned code still needs explicit confirmation');
+  await first.getByRole('checkbox',{name:'Подтверждаю, что сверил содержимое ячейки'}).check();
   await first.getByRole('button',{name:'Сохранить проверку',exact:true}).click();
   await first.getByText('Расхождение',{exact:true}).waitFor();
   await progress.getByText(/Проверено 1\/3/).waitFor();
@@ -55,7 +58,10 @@ export async function verifyInventoryFlow({panel,context,backend,itemID}) {
   await panel.unroute(detailURL);
   for(const cell of cells.slice(1)) {
     const row=panel.getByRole('region',{name:`Ячейка ${cell.name}`,exact:true});
-    await row.getByRole('button',{name:'Сохранить проверку',exact:true}).click();
+    const save=row.getByRole('button',{name:'Сохранить проверку',exact:true});
+    assert.equal(await save.isEnabled(),false,'Empty cells are never confirmed by default');
+    await row.getByRole('checkbox',{name:'Подтверждаю, что ячейка пуста'}).check();
+    await save.click();
     await row.getByText('Соответствует',{exact:true}).waitFor();
   }
   await progress.getByText(/Проверено 3\/3/).waitFor();
@@ -73,5 +79,23 @@ export async function verifyInventoryFlow({panel,context,backend,itemID}) {
   await panel.getByRole('combobox',{name:'Показать',exact:true}).selectOption('closed');
   await panel.getByRole('link',{name:detail.operation.number,exact:true}).waitFor();
   await verifyLayout('Inventory history');
+  assert.ok(itemBefore.cell,'The test item is on a shelf');
+  const occupied=await context.request.post(`${backend}/api/v1/inventory`,{
+    data:{cellIDs:[itemBefore.cell]},headers:{...headers,'Idempotency-Key':crypto.randomUUID()}
+  });
+  assert.equal(occupied.status(),200);
+  const occupiedDetail=await occupied.json(), [check]=occupiedDetail.cells;
+  await panel.goto(`${backend}/admin/warehouse/inventory?session=${occupiedDetail.operation.id}`);
+  const occupiedRow=panel.getByRole('region',{name:`Ячейка ${check.cellLabel}`,exact:true});
+  const confirm=occupiedRow.getByRole('checkbox',{name:'Подтверждаю, что сверил содержимое ячейки'});
+  await confirm.waitFor();
+  const present=occupiedRow.getByRole('radio',{name:'На месте',exact:true});
+  assert.ok(await present.count());
+  assert.equal(await occupiedRow.getByRole('radio',{checked:true}).count(),0,'Expected items do not start marked present');
+  assert.equal(await confirm.isEnabled(),false);
+  for(const mark of await present.all()) await mark.check();
+  await confirm.check();
+  await occupiedRow.getByRole('button',{name:'Сохранить проверку',exact:true}).click();
+  await occupiedRow.getByText('Соответствует',{exact:true}).waitFor();
   console.log('Inventory: manual three-cell launch, optional real camera, discrepancy, progress, immutable stock, history, client denial; 320/390/768/1440 px in both themes passed.');
 }

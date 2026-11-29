@@ -192,14 +192,6 @@
   .client-layout .unit-grid > .unit-card:focus-within { content-visibility: visible; }
   .client-layout .profile-shell .field-list dd { overflow-wrap: anywhere; }
   @media (min-width: 56rem) {
-    .client-layout .profile-shell {
-      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-      gap: 1rem; align-items: start;
-    }
-    .client-layout .profile-shell > :not(.section-card) { grid-column: 1 / -1; }
-    .client-layout .profile-shell > .section-card { margin-block: 0; min-width: 0; }
-    .client-layout .profile-shell > .billing-card { grid-column: 2; grid-row: span 2; }
-    .client-layout .profile-shell > .section-card.account-actions { grid-column: 1 / -1; }
     .client-layout .order-shell { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
     .client-layout .order-shell > :not(.status-section, .visit-section, .storage-section, .items-section) { grid-column: 1 / -1; }
     .client-layout .order-shell > .section { margin-block: 0; min-width: 0; }

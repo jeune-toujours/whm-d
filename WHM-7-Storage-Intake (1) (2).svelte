@@ -1936,10 +1936,12 @@
               <div class="guide-media">
                 <ProductImage slot={itemImageSlot(item, isDark)} />
               </div>
-              <h3>{item.title}</h3>
-              {#if item.dimensions}<p class="guide-dimensions">{item.dimensions}</p>{/if}
-              <p>{item.example}</p>
-              {#if item.weightLimit}<p class="guide-weight">Вес {item.weightLimit}</p>{/if}
+              <div class="guide-copy">
+                <h3>{item.title}</h3>
+                {#if item.dimensions}<p class="guide-dimensions">{item.dimensions}</p>{/if}
+                <p>{item.example}</p>
+                {#if item.weightLimit}<p class="guide-weight">Вес {item.weightLimit}</p>{/if}
+              </div>
             </article>
           {/each}
         </div>
@@ -2670,8 +2672,8 @@
   .status-badge {
     padding: 0.25rem 0.5rem;
     border-radius: 999px;
-    background: color-mix(in oklab, var(--color-success) 24%, var(--color-base-100));
-    color: var(--color-base-content);
+    background: #383734;
+    color: #f7f5f1;
     font-size: var(--type-caption);
     font-weight: 700;
   }
@@ -3826,13 +3828,12 @@
   }
 
   .guide-grid article {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    padding: 1rem;
+    overflow: hidden;
     border: var(--border) solid var(--soft-border);
     border-radius: var(--radius-box);
   }
+
+  .guide-copy { display: grid; align-content: start; gap: .4rem; padding: .9rem 1rem 1rem; }
 
   .guide-grid article p {
     color: var(--soft-content);
@@ -3843,11 +3844,19 @@
   .guide-weight { font-size: 0.85rem; }
 
   .guide-media {
-    width: min(100%, 11rem);
-    margin: 0 auto 0.4rem;
-    aspect-ratio: 1;
-    border-radius: var(--radius-field);
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
     overflow: hidden;
+    background: #fff;
+  }
+
+  .whm-app[data-theme='halloween'] .guide-media::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgb(29 26 22 / .16);
+    pointer-events: none;
   }
 
   .confirm-modal {

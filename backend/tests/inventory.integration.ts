@@ -61,9 +61,14 @@ test('manual three-cell inventory: roles, concurrency, immutable snapshot, progr
     const beforeCells = await Promise.all(cells.map(cell => payload.findByID({ collection: 'cells', id: cell.id, depth: 0, overrideAccess: true })))
     const beforeOrders = (await payload.count({ collection: 'orders', overrideAccess: true, where: { owner: { equals: people[2].id } } })).totalDocs
     assert.deepEqual((await call(path, m)).data.cells.find((row: any) => row.cellID === cells[0].id).expectedItems, checks[0].expectedItems)
-    assert.equal((await call(checkPath(0), w, { observedCodes: [] })).data.code, 'COMMENT_REQUIRED')
+    const confirmation = { confirmed: true, missingItemIDs: [] as string[] }
+    assert.equal((await call(checkPath(0), w, { observedCodes: [items[0].barcode] })).data.code, 'CHECK_CONFIRMATION_REQUIRED')
+    assert.equal((await call(checkPath(2), w, { observedCodes: [] })).data.code, 'CHECK_CONFIRMATION_REQUIRED')
+    assert.equal((await call(checkPath(0), w, { ...confirmation, observedCodes: [] })).data.code, 'INVALID_ITEM_DECISIONS')
+    assert.equal((await call(checkPath(0), w, { ...confirmation, observedCodes: [items[0].barcode], missingItemIDs: [items[0].id] })).data.code, 'INVALID_ITEM_DECISIONS')
+    assert.equal((await call(checkPath(0), w, { ...confirmation, observedCodes: [], missingItemIDs: [items[0].id] })).data.code, 'COMMENT_REQUIRED')
     assert.equal((await call(path, m)).data.operation.checkedCount, 0, 'Rejected check leaves no partial state')
-    const checkKey = randomUUID(), observed = { observedCodes: [items[0].barcode], comment: '' }
+    const checkKey = randomUUID(), observed = { ...confirmation, observedCodes: [items[0].barcode], comment: '' }
     const matched = await call(checkPath(0), w, observed, checkKey)
     assert.equal(matched.status, 200); assert.equal(matched.data.operation.checkedCount, 1)
     const stored = matched.data.cells.find((row: any) => row.id === checks[0].id)
@@ -71,11 +76,11 @@ test('manual three-cell inventory: roles, concurrency, immutable snapshot, progr
     assert.equal((await call(checkPath(0), w, observed, checkKey)).data.cells.find((row: any) => row.id === checks[0].id).checkedAt, stored.checkedAt)
     assert.equal((await call(checkPath(0), w, { observedCodes: [] }, checkKey)).status, 409)
     assert.equal((await call(checkPath(0), a, observed)).status, 409, 'Another actor cannot overwrite the result')
-    assert.equal((await call(checkPath(1), w, { observedCodes: [items[1].barcode] }, checkKey)).data.code, 'KEY_REUSED')
+    assert.equal((await call(checkPath(1), w, { ...confirmation, observedCodes: [items[1].barcode] }, checkKey)).data.code, 'KEY_REUSED')
     assert.equal((await call('/v1/inventory', a, { cellIDs: [cells[0].id] })).status, 409, 'Checked cell stays active until whole inventory closes')
     const completed = await Promise.all([
-      call(checkPath(1), w, { observedCodes: [], comment: 'Ожидаемая коробка отсутствует' }),
-      call(checkPath(2), a, { observedCodes: [items[1].barcode, 'UNKNOWN-INVENTORY-EXTRA'], comment: 'Чужая коробка и неучтённый предмет' }),
+      call(checkPath(1), w, { ...confirmation, observedCodes: [], missingItemIDs: [items[1].id], comment: 'Ожидаемая коробка отсутствует' }),
+      call(checkPath(2), a, { ...confirmation, observedCodes: [items[1].barcode, 'UNKNOWN-INVENTORY-EXTRA'], comment: 'Чужая коробка и неучтённый предмет' }),
     ])
     assert.deepEqual(completed.map(r => r.status), [200, 200], JSON.stringify(completed.map(r => r.data.code)))
     const closed = (await call(path, m)).data
@@ -90,7 +95,7 @@ test('manual three-cell inventory: roles, concurrency, immutable snapshot, progr
     const competing = await Promise.all([call('/v1/inventory', m, input), call('/v1/inventory', a, input)])
     assert.deepEqual(competing.map(r => r.status).sort(), [200, 409], 'Overlapping concurrent launches create only one operation')
     const next = competing.find(r => r.status === 200)!.data
-    for (const row of next.cells) assert.equal((await call(`/v1/inventory/${next.operation.id}/cells/${row.id}`, w, { observedCodes: row.expectedItems.map((item: any) => item.barcode || item.internalID) })).status, 200)
+    for (const row of next.cells) assert.equal((await call(`/v1/inventory/${next.operation.id}/cells/${row.id}`, w, { ...confirmation, observedCodes: row.expectedItems.map((item: any) => item.barcode || item.internalID) })).status, 200)
     assert.equal((await call(`/v1/inventory/${next.operation.id}`, m)).data.operation.status, 'completed')
     assert.ok((await call('/v1/inventory?state=closed', m)).data.operations.some((row: any) => row.id === id))
   } finally { await payload.destroy() }

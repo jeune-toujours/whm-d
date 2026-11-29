@@ -503,100 +503,103 @@
       <div class="section-card skeleton" aria-hidden="true"></div>
       <div class="section-card skeleton" aria-hidden="true"></div>
     {:else}
-      <section data-slot="card" class="section-card">
-        <div class="section-head">
-          <h2>Личные данные</h2>
-          <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={openEdit}>Изменить</button>
+      <div class="profile-columns">
+        <div class="profile-column">
+          <section data-slot="card" class="section-card">
+            <div class="section-head">
+              <h2>Личные данные</h2>
+              <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={openEdit}>Изменить</button>
+            </div>
+            <dl class="field-list">
+              <div><dt>Имя и фамилия</dt><dd>{fullName}</dd></div>
+              <div><dt>Телефон</dt><dd>{phone}</dd></div>
+              <div><dt>Email</dt><dd>{email || 'Не указан'}</dd></div>
+            </dl>
+          </section>
+          <section data-slot="card" class="section-card">
+            <div class="section-head">
+              <h2>Поддержка и документы</h2>
+            </div>
+            <div class="link-list">
+              <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={onOpenSupport}>Обратиться в поддержку</button>
+              <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={onOpenTerms}>Публичная оферта</button>
+              <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={onOpenPrivacy}>Политика конфиденциальности</button>
+            </div>
+          </section>
         </div>
-        <dl class="field-list">
-          <div><dt>Имя и фамилия</dt><dd>{fullName}</dd></div>
-          <div><dt>Телефон</dt><dd>{phone}</dd></div>
-          <div><dt>Email</dt><dd>{email || 'Не указан'}</dd></div>
-        </dl>
-      </section>
+        <div class="profile-column">
+          <section data-slot="card" class="section-card billing-card">
+            <div class="section-head">
+              <h2>Хранение и оплата</h2>
+              <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={onOpenSubscription}>Подробнее</button>
+            </div>
+            <div class="billing-summary">
+              <span class="field-label">Стоимость хранения в месяц</span>
+              <strong>{formatMoney(monthlyPrice)}</strong>
+              {#if nextChargeDate}<span class="field-caption">Следующее списание · {nextChargeDate}</span>{/if}
+            </div>
 
-      <section data-slot="card" class="section-card billing-card">
-        <div class="section-head">
-          <h2>Хранение и оплата</h2>
-          <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={onOpenSubscription}>Подробнее</button>
-        </div>
-        <div class="billing-summary">
-          <span class="field-label">Стоимость хранения в месяц</span>
-          <strong>{formatMoney(monthlyPrice)}</strong>
-          {#if nextChargeDate}<span class="field-caption">Следующее списание · {nextChargeDate}</span>{/if}
-        </div>
-
-        <div class="payment-row">
-          <div>
-            <span class="field-label">Способ оплаты</span>
-            {#if paymentMethod}
-              <strong>{paymentMethod.brand} •••• {paymentMethod.last4}</strong>
-            {:else}
-              <strong>Не привязан</strong>
+            <div class="payment-row">
+              <div>
+                <span class="field-label">Способ оплаты</span>
+                {#if paymentMethod}
+                  <strong>{paymentMethod.brand} •••• {paymentMethod.last4}</strong>
+                {:else}
+                  <strong>Не привязан</strong>
+                {/if}
+              </div>
+              <button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={openPaymentModal}>
+                {paymentMethod ? 'Изменить способ оплаты' : 'Привязать способ оплаты'}
+              </button>
+            </div>
+            {#if paymentNotice}
+              <p class="inline-note" role="status" aria-live="polite">{paymentNotice}</p>
             {/if}
-          </div>
-          <button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={openPaymentModal}>
-            {paymentMethod ? 'Изменить способ оплаты' : 'Привязать способ оплаты'}
-          </button>
-        </div>
-        {#if paymentNotice}
-          <p class="inline-note" role="status" aria-live="polite">{paymentNotice}</p>
-        {/if}
 
-        <div class="billing-actions">
-          <button
-            data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}"
-            type="button"
-            disabled={hasStoredItems || hasActiveOrders || pauseBusy}
-            title={hasStoredItems || hasActiveOrders ? 'Недоступно при вещах на хранении или активном заказе' : undefined}
-            onclick={pauseSubscription}
-          >
-            {pauseBusy ? 'Приостанавливаем…' : 'Приостановить подписку'}
-          </button>
-        </div>
-        {#if pauseBlockedMessage}
-          <p class="inline-note warning" role="alert">{pauseBlockedMessage}</p>
-        {/if}
-      </section>
-
-      <section data-slot="card" class="section-card">
-        <div class="section-head">
-          <h2>Последние платежи</h2>
-          <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={onOpenAllPayments}>Вся история</button>
-        </div>
-        <div class="payment-list">
-          {#each recentPayments as payment}
-            <div class="payment-item">
-              <span class="payment-date">{payment.date}</span>
-              <span class="payment-amount">{formatMoney(payment.amount)}</span>
-              <span
-                class="payment-status"
-                class:refunded={payment.status === 'refunded'}
-                class:failed={payment.status === 'failed'}
+            <div class="billing-actions">
+              <button
+                data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}"
+                type="button"
+                disabled={hasStoredItems || hasActiveOrders || pauseBusy}
+                title={hasStoredItems || hasActiveOrders ? 'Недоступно при вещах на хранении или активном заказе' : undefined}
+                onclick={pauseSubscription}
               >
-                {paymentStatusLabel[payment.status] ?? payment.status}
-              </span>
-              {#if payment.hasReceipt}
-                <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={() => onOpenReceipt(payment)}>Чек</button>
+                {pauseBusy ? 'Приостанавливаем…' : 'Приостановить подписку'}
+              </button>
+            </div>
+            {#if pauseBlockedMessage}
+              <p class="inline-note warning" role="alert">{pauseBlockedMessage}</p>
+            {/if}
+          </section>
+          <section data-slot="card" class="section-card">
+            <div class="section-head">
+              <h2>Последние платежи</h2>
+              <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={onOpenAllPayments}>Вся история</button>
+            </div>
+            <div class="payment-list">
+              {#each recentPayments as payment}
+                <div class="payment-item">
+                  <span class="payment-date">{payment.date}</span>
+                  <span class="payment-amount">{formatMoney(payment.amount)}</span>
+                  <span
+                    class="payment-status"
+                    class:refunded={payment.status === 'refunded'}
+                    class:failed={payment.status === 'failed'}
+                  >
+                    {paymentStatusLabel[payment.status] ?? payment.status}
+                  </span>
+                  {#if payment.hasReceipt}
+                    <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={() => onOpenReceipt(payment)}>Чек</button>
+                  {/if}
+                </div>
+              {/each}
+              {#if recentPayments.length === 0}
+                <p class="inline-note">Платежей пока нет.</p>
               {/if}
             </div>
-          {/each}
-          {#if recentPayments.length === 0}
-            <p class="inline-note">Платежей пока нет.</p>
-          {/if}
+          </section>
         </div>
-      </section>
-
-      <section data-slot="card" class="section-card">
-        <div class="section-head">
-          <h2>Поддержка и документы</h2>
-        </div>
-        <div class="link-list">
-          <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={onOpenSupport}>Обратиться в поддержку</button>
-          <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={onOpenTerms}>Публичная оферта</button>
-          <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={onOpenPrivacy}>Политика конфиденциальности</button>
-        </div>
-      </section>
+      </div>
 
       <section data-slot="card" class="section-card account-actions">
         <button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={requestLogout}>Выйти</button>
@@ -862,6 +865,13 @@
     box-shadow: 0 1px 2px color-mix(in oklab, var(--color-base-content) 4%, transparent);
   }
 
+  .profile-columns, .profile-column { display: grid; align-content: start; gap: .8rem; min-width: 0; }
+  .profile-columns { margin-top: 1rem; }
+  .profile-column .section-card { margin: 0; min-width: 0; }
+  @media (min-width: 56rem) {
+    .profile-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; gap: 1rem; }
+  }
+
   .section-card.skeleton {
     height: 7rem;
     background: linear-gradient(90deg, var(--color-base-200) 25%, color-mix(in oklab, var(--color-base-200) 60%, transparent) 37%, var(--color-base-200) 63%);
@@ -897,7 +907,7 @@
   .payment-list { margin-top: 0.9rem; display: grid; gap: 0.6rem; }
   .payment-item {
     display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 0.75rem;
-    padding: 0.6rem 0.7rem; border-radius: var(--radius-field); background: var(--color-base-200);
+    padding: 0.6rem 0.7rem; border-radius: var(--radius-field); background: var(--ui-muted);
     font-size: var(--type-caption);
   }
   .payment-amount { font-weight: 700; }
@@ -905,8 +915,8 @@
   .payment-status.refunded { background: color-mix(in oklab, var(--color-warning) 22%, transparent); }
   .payment-status.failed { background: color-mix(in oklab, var(--color-error) 18%, transparent); color: var(--color-error); }
 
-  .link-list { margin-top: 0.9rem; display: grid; gap: 0.6rem; }
-  .link-list .link-button { margin-left: 0; }
+  .link-list { margin-top: .5rem; display: grid; justify-items: start; }
+  .link-list .link-button { margin: 0; min-height: 44px; max-width: 100%; text-align: start; white-space: normal; }
 
   .account-actions { display: grid; gap: 0.75rem; }
 

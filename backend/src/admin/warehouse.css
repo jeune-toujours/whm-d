@@ -54,6 +54,14 @@
 .inventory-comment { white-space: pre-wrap; padding: 16px; border-left: 3px solid var(--theme-elevation-400); }
 .inventory-matched { display: flex; gap: 8px; align-items: center; }
 .whm-inventory fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
+.whm-inventory .inventory-item-choice {
+  display: flex; flex-wrap: wrap; column-gap: 16px;
+  padding: 4px 12px; margin: 12px 0;
+  border: 1px solid var(--theme-elevation-300); border-radius: 8px;
+}
+.inventory-item-choice legend { padding-inline: 4px; font-weight: 600; }
+.inventory-item-choice .whm-checkbox { min-height: 44px; margin: 0; }
+.whm-inventory .inventory-confirm { min-height: 44px; font-weight: 650; }
 .whm-inventory progress { width: 100%; accent-color: var(--whm-honey); }
 .whm-inventory details { margin-top: 16px; }
 @media (max-width: 700px) { .inventory-filters, .inventory-catalog { grid-template-columns: minmax(0, 1fr); } .whm-inventory .whm-order { padding: 16px; } .whm-inventory .whm-operation { padding: 12px; } }

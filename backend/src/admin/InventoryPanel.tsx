@@ -144,19 +144,31 @@ function InventoryCreate({ onCreated }: { onCreated: (id: string) => void }) {
 }
 
 function CellCheck({ sessionID, check, onSaved }: { sessionID: string; check: InventoryCheck; onSaved: (result: InventoryDetail) => void }) {
-  const [present, setPresent] = useState(() => new Set(check.expectedItems.map(item => item.barcode || item.internalID)))
+  const [decisions, setDecisions] = useState<Record<string, 'present' | 'missing'>>({})
+  const [confirmed, setConfirmed] = useState(false)
   const [extras, setExtras] = useState(''), [scan, setScan] = useState(''), [comment, setComment] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('')
   const pending = useRef<{ signature: string; key: string } | null>(null), inFlight = useRef(false)
+  const unmarkedCount = check.expectedItems.filter(item => !decisions[item.id]).length
+  const empty = check.expectedItems.length === 0 && !extras.trim() && !scan.trim()
+  const mark = (id: string, decision: 'present' | 'missing') => {
+    setDecisions(current => ({ ...current, [id]: decision }))
+    setConfirmed(false)
+  }
   const addCode = () => {
     const code = scan.trim(); if (!code) return
     const item = check.expectedItems.find(item => item.barcode === code || item.internalID === code)
-    if (item) setPresent(current => new Set([...current, item.barcode || item.internalID]))
+    if (item) mark(item.id, 'present')
     else setExtras(current => [...new Set([...current.split(/\r?\n/).filter(Boolean), code])].join('\n'))
+    setConfirmed(false)
     setScan('')
   }
   return <form className="whm-operation" onSubmit={async event => {
-    event.preventDefault(); if (inFlight.current) return
-    const codes = [...new Set([...present, ...extras.split(/\r?\n/).map(c => c.trim()).filter(Boolean), ...(scan.trim() ? [scan.trim()] : [])])].sort(), data = { observedCodes: codes, comment: comment.trim() }, signature = JSON.stringify(data)
+    event.preventDefault(); if (inFlight.current || !confirmed || unmarkedCount) return
+    const present = check.expectedItems.filter(item => decisions[item.id] === 'present').map(item => item.barcode || item.internalID)
+    const missingItemIDs = check.expectedItems.filter(item => decisions[item.id] === 'missing').map(item => item.id)
+    const codes = [...new Set([...present, ...extras.split(/\r?\n/).map(c => c.trim()).filter(Boolean), ...(scan.trim() ? [scan.trim()] : [])])].sort()
+    const data = { observedCodes: codes, missingItemIDs, comment: comment.trim(), confirmed }
+    const signature = JSON.stringify(data)
     if (pending.current?.signature !== signature) pending.current = { signature, key: crypto.randomUUID() }
     inFlight.current = true; setBusy(true); setError('')
     try { const result = await api(`/v1/inventory/${sessionID}/cells/${check.id}`, data, 'POST', pending.current!.key); pending.current = null; onSaved(result) }
@@ -165,18 +177,24 @@ function CellCheck({ sessionID, check, onSaved }: { sessionID: string; check: In
   }}>
     <fieldset disabled={busy}>
       <legend>Сверьте фактическое содержимое</legend>
-      {check.expectedItems.length ? <><p>Снимите отметку с отсутствующих вещей:</p>{check.expectedItems.map(item => {
-        const code = item.barcode || item.internalID
-        return <label className="whm-checkbox" key={item.id}><input type="checkbox" checked={present.has(code)} onChange={() => setPresent(current => { const next = new Set(current); if (next.has(code)) next.delete(code); else next.add(code); return next })} /><span>На месте: {item.title} · {item.internalID} · {code}</span></label>
-      })}</> : <p>По снимку ячейка пустая. Подтвердите пустую ячейку или добавьте обнаруженные коды.</p>}
-      <BarcodeField label="Добавить найденный код" value={scan} onChange={setScan} required={false} disabled={busy} onEnter={addCode} />
+      {check.expectedItems.length ? <>
+        <p>Отметьте результат по каждой вещи. Можно также отсканировать или ввести её код и нажать «Добавить код».</p>
+        {check.expectedItems.map(item => <fieldset className="inventory-item-choice" key={item.id}>
+          <legend>{item.title} · {item.internalID}{item.barcode ? ` · ${item.barcode}` : ''}</legend>
+          <label className="whm-checkbox"><input type="radio" name={`item-${check.id}-${item.id}`} checked={decisions[item.id] === 'present'} onChange={() => mark(item.id, 'present')} /> На месте</label>
+          <label className="whm-checkbox"><input type="radio" name={`item-${check.id}-${item.id}`} checked={decisions[item.id] === 'missing'} onChange={() => mark(item.id, 'missing')} /> Не найдено</label>
+        </fieldset>)}
+        <p role="status">Отмечено вещей: {check.expectedItems.length - unmarkedCount} из {check.expectedItems.length}</p>
+      </> : <p>По снимку ячейка пустая. Подтвердите пустую ячейку или добавьте обнаруженные коды.</p>}
+      <BarcodeField label="Добавить найденный код" value={scan} onChange={value => { setScan(value); setConfirmed(false) }} required={false} disabled={busy} onEnter={addCode} />
       <Button type="button" disabled={!scan.trim()} onClick={addCode}>Добавить код</Button>
-      <label>Дополнительные коды — по одному в строке<textarea value={extras} onChange={e => setExtras(e.target.value)} placeholder="Штрихкод или внутренний номер найденной вещи" /></label>
+      <label>Дополнительные коды — по одному в строке<textarea value={extras} onChange={e => { setExtras(e.target.value); setConfirmed(false) }} placeholder="Штрихкод или внутренний номер найденной вещи" /></label>
       <p className="inventory-note">У найденной вещи нет кода? Введите короткое описание вместо кода. Для нескольких предметов используйте разные обозначения, по одному на строку.</p>
       <label>Комментарий к проверке<textarea maxLength={2000} value={comment} onChange={e => setComment(e.target.value)} placeholder="При расхождении укажите, что обнаружено" /></label>
-      <p className="inventory-note">Без изменений и дополнительных кодов подтверждается соответствие. Неотмеченные вещи сохранятся как недостача. Для расхождения нужен комментарий.</p>
+      <p className="inventory-note">Для расхождения нужен комментарий.</p>
+      <label className="whm-checkbox inventory-confirm"><input type="checkbox" required disabled={unmarkedCount > 0} checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />{empty ? 'Подтверждаю, что ячейка пуста' : 'Подтверждаю, что сверил содержимое ячейки'}</label>
       {error && <p role="alert" className="whm-error">{error}</p>}
-      <Button type="submit" variant="default">{busy ? 'Сохраняем…' : 'Сохранить проверку'}</Button>
+      <Button type="submit" variant="default" disabled={busy || !confirmed || unmarkedCount > 0}>{busy ? 'Сохраняем…' : 'Сохранить проверку'}</Button>
     </fieldset>
   </form>
 }

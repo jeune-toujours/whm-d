@@ -21,7 +21,7 @@ try {
     await page.reload();
     const logo = page.locator('.welcome header').getByRole('img', { name: 'HIVEBOX.PRO' });
     const logoSource = await logo.getAttribute('src');
-    assert.equal(logoSource.includes('light-background'), theme === 'halloween', 'Welcome logo matches the saved theme');
+    assert.equal(logoSource.includes('full-dark'), theme === 'halloween', 'Welcome logo matches the saved theme');
     await page.getByRole('button', { name: 'Войти', exact: true }).click();
     const phone = page.getByLabel('Номер телефона', { exact: true });
     await phone.focus();
@@ -36,6 +36,11 @@ try {
     assert.equal(await phone.getAttribute('aria-invalid'), 'true');
     await phone.focus();
     assert.deepEqual(await rings(), singleRing, 'Invalid phone still has one focus ring');
+    await page.goto(`${base}/#/home`);
+    const homeLogo = page.locator('.app-header .brand img');
+    await expect.poll(() => homeLogo.evaluate(img => img.currentSrc)).toContain(theme === 'halloween' ? 'wordmark-dark' : 'wordmark-light');
+    await page.setViewportSize({ width: 320, height: 780 });
+    await expect.poll(() => homeLogo.evaluate(img => img.currentSrc)).toContain('hivebox-symbol');
     assert.deepEqual(errors, []);
     await page.close();
   }

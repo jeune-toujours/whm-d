@@ -7,15 +7,16 @@ import { paymentEndpoints } from '../src/payments'
 import { workflowEndpoints } from '../src/workflows'
 import type { User } from '../src/payload-types'
 
-test('production intake reaches the warehouse without a payment and can be returned', { timeout: 120_000 }, async ({ mock }) => {
+test('private pilot intake reaches the warehouse without payment and can be returned', { timeout: 120_000 }, async ({ mock }) => {
   const origin = process.env.APP_URL || 'http://localhost:3000'
   mock.property(process, 'env', {
     ...process.env,
     APP_ENV: 'production',
     SIMULATE_INTEGRATIONS: 'false',
-    PUBLIC_USER_AGREEMENT_URL: 'https://whm.invalid/user',
-    PUBLIC_PRIVACY_POLICY_URL: 'https://whm.invalid/privacy',
-    PUBLIC_SERVICE_AGREEMENT_URL: 'https://whm.invalid/service',
+    WHM_PRIVATE_PILOT: 'true',
+    PUBLIC_USER_AGREEMENT_URL: '',
+    PUBLIC_PRIVACY_POLICY_URL: '',
+    PUBLIC_SERVICE_AGREEMENT_URL: '',
   })
   const payload = await getPayload({ config, cron: false })
   const prefix = 'production-' + randomUUID()

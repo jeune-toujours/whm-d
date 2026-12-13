@@ -158,6 +158,7 @@
 </script>
 
 <div class="client-layout">
+{#if site?.privatePilot}<div class:dark={theme === 'halloween'} class="live-banner" role="region" aria-label="Закрытая проверка"><span>Закрытая проверка · Онлайн-оплата отключена</span></div>{/if}
 {#if site && !production}<div class:dark={theme === 'halloween'} class="live-banner" role="region" aria-label="Тестовая среда"><span>Тестовый контур · Оплата и логистика симулируются</span></div>{/if}
 {#if paymentDialog}<PaymentDialog><Checkout id={paymentDialog.id} initialTheme={theme} embedded={true} onBack={cancelPayment} onComplete={finishPayment}/></PaymentDialog>{/if}
 {#if error}<div class="connection-error" role="alert">{error}<button onclick={() => void (site ? safe(refresh) : start())}>Повторить</button></div>{/if}
@@ -166,11 +167,11 @@
   {#key root === 'history' ? 'history' : route}
     {#if documentPage}<InfoScreen initialTheme={theme} homeHref={authenticated ? '#/home' : '#/signin'} live={true} {production} title={documentPage.title} documentURL={site.documents[documentPage.slug]} description="Документ готовится к публикации." onBack={() => navigate(documentBackRoute || (authenticated ? 'home' : 'signin'))} />
     {:else if root === 'info'}<InfoScreen initialTheme={theme} homeHref={authenticated ? '#/home' : '#/signin'} live={true} {production} title={info.title} description={info.description} onBack={() => navigate(info.back)} />
-    {:else if !authenticated || root === 'signin'}<Auth initialTheme={theme} otpLength={6} simulation={!production} accountAvailable={!production || site.documentsReady} onCheckSession={() => ({ active:authenticated, biometricEnabled:false })} onRequestOtp={phone => safe(() => api('/auth/request-otp', { phone }))} onVerifyOtp={verified} onSaveProfile={saveProfile} onComplete={authComplete} />
+    {:else if !authenticated || root === 'signin'}<Auth initialTheme={theme} otpLength={6} simulation={!production} accountAvailable={!production || site.privatePilot || site.documentsReady} onCheckSession={() => ({ active:authenticated, biometricEnabled:false })} onRequestOtp={phone => safe(() => api('/auth/request-otp', { phone }))} onVerifyOtp={verified} onSaveProfile={saveProfile} onComplete={authComplete} />
     {:else if production && checkoutConfig && (root === 'intake' || root === 'return')}
       {@const path = root === 'intake' ? '/v1/intake' : '/v1/returns'}
       <ProductionRequest kind={root} {theme} catalog={data.tariffs.filter(t => t.kind === 'storage')} units={data.units} selectedIDs={chosen}
-        warehouses={checkoutConfig.warehouses} phone={data.profile.phone} documents={site.documents}
+        warehouses={checkoutConfig.warehouses} phone={data.profile.phone} documents={site.documents} privatePilot={site.privatePilot}
         suggestAddress={checkoutConfig.addressSuggestions ? suggestAddress : undefined}
         onQuote={input => safe(() => api(path + '/quote', input))} onSend={(input,key) => sendProductionRequest(path,input,key)}
         onBack={() => navigate('home')} onSupport={() => openSupport()} onOpen={openOrder} />

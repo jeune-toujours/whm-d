@@ -3,7 +3,7 @@
   import AddressInput from '../components/AddressInput.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
 
-  let { kind, theme, catalog, units, selectedIDs, warehouses, phone, documents, suggestAddress, onQuote, onSend, onBack, onSupport, onOpen } = $props();
+  let { kind, theme, catalog, units, selectedIDs, warehouses, phone, documents, privatePilot = false, suggestAddress, onQuote, onSend, onBack, onSupport, onOpen } = $props();
   const intake = $derived(kind === 'intake');
   const availableItems = $derived(units.filter(unit => unit.status === 'stored' && !unit.lockReason));
   const money = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 2 });
@@ -56,7 +56,7 @@
     {:else}
       <h1>{intake ? 'Сдать вещи на хранение' : 'Вернуть вещи'}</h1>
       <p>Время и условия передачи согласует сотрудник. Онлайн-оплата недоступна.</p>
-      {#if Object.keys(documents).length !== 3 || (intake && (!catalog.length || !warehouses.length))}
+      {#if (!privatePilot && Object.keys(documents).length !== 3) || (intake && (!catalog.length || !warehouses.length))}
         <p role="status">Приём заявок пока недоступен. Обратитесь в поддержку.</p>
         <button class={buttonVariants()} type="button" onclick={() => onSupport()}>Открыть поддержку</button>
       {:else}
@@ -71,7 +71,11 @@
             <p>{review.logistics.address}</p>
             {#if intake}<p>Хранение в месяц · <strong>{money.format(review.monthly)}</strong></p>{/if}
             {#if review.logistics.fulfillment === 'courier'}<p>Время и стоимость выезда согласует сотрудник.</p>{/if}
-            <label class="inline"><input type="checkbox" required bind:checked={consent} /> <span>Я ознакомился с <a href={documents['user-agreement']} target="_blank" rel="noopener noreferrer">пользовательским соглашением</a>, <a href={documents['privacy-policy']} target="_blank" rel="noopener noreferrer">политикой конфиденциальности</a> и <a href={documents['service-agreement']} target="_blank" rel="noopener noreferrer">соглашением об услугах</a>.</span></label>
+            <label class="inline">
+              <input type="checkbox" required bind:checked={consent} />
+              {#if privatePilot}<span>Подтверждаю параметры тестовой заявки.</span>
+              {:else}<span>Я ознакомился с <a href={documents['user-agreement']} target="_blank" rel="noopener noreferrer">пользовательским соглашением</a>, <a href={documents['privacy-policy']} target="_blank" rel="noopener noreferrer">политикой конфиденциальности</a> и <a href={documents['service-agreement']} target="_blank" rel="noopener noreferrer">соглашением об услугах</a>.</span>{/if}
+            </label>
             <div class="actions">
               <button class={buttonVariants()} type="submit" disabled={busy || !consent}>{busy ? 'Отправляем…' : 'Отправить заявку'}</button>
               <button class={buttonVariants({ variant: 'outline' })} type="button" disabled={busy} onclick={() => { review = null; error = ''; }}>Изменить</button>

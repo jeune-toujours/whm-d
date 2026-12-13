@@ -77,6 +77,7 @@
     initialTheme = 'bumblebee',
     otpLength = 4,
     simulation = false,
+    accountAvailable = true,
     onCheckSession = defaultCheckSession,
     onRequestOtp = defaultRequestOtp,
     onVerifyOtp = defaultVerifyOtp,
@@ -394,10 +395,14 @@
           <Brand full dark={isDark} />
         </div>
         <h1>Хранение личных вещей — просто и удобно</h1>
-        <div class="welcome-actions">
-          <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={startRegister}>Начать хранение</button>
-          <button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={startLogin}>Войти</button>
-        </div>
+        {#if accountAvailable}
+          <div class="welcome-actions">
+            <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={startRegister}>Начать хранение</button>
+            <button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={startLogin}>Войти</button>
+          </div>
+        {:else}
+          <p>Личный кабинет и приём заявок скоро откроются.</p>
+        {/if}
       </div>
 
     {:else if screen === 'phone'}

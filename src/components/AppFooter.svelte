@@ -1,12 +1,14 @@
 <script>
   import { documents } from '../documents.js';
-  let { production = false } = $props();
+  let { production = false, publishedDocuments = {} } = $props();
+  const links = $derived(production ? documents.filter(({ slug }) => publishedDocuments[slug]) : documents);
 </script>
 
+{#if links.length}
 <footer class="app-footer">
   <div class="footer-inner">
     <nav aria-label="Документы">
-      {#each documents as { slug, title } (slug)}
+      {#each links as { slug, title } (slug)}
         <a href={'#/documents/' + slug}>{title}</a>
       {/each}
     </nav>
@@ -18,6 +20,7 @@
     </address>{/if}
   </div>
 </footer>
+{/if}
 
 <style>
   .app-footer {

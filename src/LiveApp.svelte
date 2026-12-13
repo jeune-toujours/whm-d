@@ -166,7 +166,7 @@
   {#key root === 'history' ? 'history' : route}
     {#if documentPage}<InfoScreen initialTheme={theme} homeHref={authenticated ? '#/home' : '#/signin'} live={true} {production} title={documentPage.title} documentURL={site.documents[documentPage.slug]} description="Документ готовится к публикации." onBack={() => navigate(documentBackRoute || (authenticated ? 'home' : 'signin'))} />
     {:else if root === 'info'}<InfoScreen initialTheme={theme} homeHref={authenticated ? '#/home' : '#/signin'} live={true} {production} title={info.title} description={info.description} onBack={() => navigate(info.back)} />
-    {:else if !authenticated || root === 'signin'}<Auth initialTheme={theme} otpLength={6} simulation={!production} onCheckSession={() => ({ active:authenticated, biometricEnabled:false })} onRequestOtp={phone => safe(() => api('/auth/request-otp', { phone }))} onVerifyOtp={verified} onSaveProfile={saveProfile} onComplete={authComplete} />
+    {:else if !authenticated || root === 'signin'}<Auth initialTheme={theme} otpLength={6} simulation={!production} accountAvailable={!production || site.documentsReady} onCheckSession={() => ({ active:authenticated, biometricEnabled:false })} onRequestOtp={phone => safe(() => api('/auth/request-otp', { phone }))} onVerifyOtp={verified} onSaveProfile={saveProfile} onComplete={authComplete} />
     {:else if production && checkoutConfig && (root === 'intake' || root === 'return')}
       {@const path = root === 'intake' ? '/v1/intake' : '/v1/returns'}
       <ProductionRequest kind={root} {theme} catalog={data.tariffs.filter(t => t.kind === 'storage')} units={data.units} selectedIDs={chosen}
@@ -192,7 +192,7 @@
     {:else}<InfoScreen initialTheme={theme} live={true} image="error-404" title="Экран не найден" description="Вернитесь на главную страницу." onBack={() => navigate('home')} />{/if}
   {/key}
 {#if !['intake', 'return', 'checkout'].includes(root)}
-  <AppFooter {production} />
+  <AppFooter {production} publishedDocuments={site.documents} />
   {#if authenticated && root !== 'signin'}<BottomNav current={root} />{/if}
 {/if}
 {/if}

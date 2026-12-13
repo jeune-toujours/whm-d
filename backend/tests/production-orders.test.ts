@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { PayloadRequest } from 'payload'
+import { quoteOrder } from '../src/ordering'
+
+const warehouseID = '63c70b40-d60d-43e8-a3df-595b28377af2'
+const tariffID = '65039ced-105e-4f20-ab67-4517f421e82e'
+const baseInput = { items: [{ tariffID, quantity: 2 }], fulfillment: 'courier', service: 'self', warehouseID, address: 'Москва, Тверская, 18' }
+
+test('production quotes use real tariffs, a verified contact and no promised courier appointment', async ({ mock }) => {
+  mock.property(process, 'env', {
+    ...process.env,
+    APP_ENV: 'production',
+    PUBLIC_USER_AGREEMENT_URL: 'https://whm.invalid/user',
+    PUBLIC_PRIVACY_POLICY_URL: 'https://whm.invalid/privacy',
+    PUBLIC_SERVICE_AGREEMENT_URL: 'https://whm.invalid/service',
+  })
+  let testOnly = false
+  const req = {
+    user: { id: 'customer', phone: '+79000000011' },
+    payload: {
+      find: async ({ collection }: { collection: string }) => ({ docs: collection === 'warehouses' ? [{ id: warehouseID, name: 'Основной', address: 'Адрес склада' }] : [] }),
+      findByID: async () => ({ id: tariffID, name: 'Хранение', active: true, kind: 'storage', itemType: 'box', monthlyPrice: 124, testOnly }),
+    },
+  } as unknown as PayloadRequest
+
+  const quote = await quoteOrder(req, 'intake', { ...baseInput, phone: '+79000000099', date: '2099-12-01', slot: '09:00–11:00' })
+  assert.equal(quote.simulation, false)
+  assert.equal(quote.logistics.phone, '+79000000011')
+  assert.equal(quote.logistics.visitAt, null)
+  assert.equal(quote.logistics.slot, '')
+  assert.equal(quote.monthly, 248)
+  assert.equal(quote.once, 0)
+  assert.equal(quote.documents?.['privacy-policy'], 'https://whm.invalid/privacy')
+
+  testOnly = true
+  await assert.rejects(quoteOrder(req, 'intake', baseInput), /Тариф хранения недоступен/)
+  testOnly = false
+  await assert.rejects(quoteOrder(req, 'intake', { ...baseInput, options: ['photos'] }), /Услуга недоступна/)
+  delete process.env.PUBLIC_PRIVACY_POLICY_URL
+  await assert.rejects(quoteOrder(req, 'intake', baseInput), /после публикации документов/)
+})

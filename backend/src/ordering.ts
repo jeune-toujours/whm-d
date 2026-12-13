@@ -3,6 +3,7 @@ import type { PayloadRequest } from 'payload'
 import { DomainError, relationID, text, normalizePhone } from './domain'
 import { addressSuggestionsEnabled } from './address-suggestions'
 import { simulationsEnabled } from './simulations'
+import { requirePublishedDocuments } from './site-settings'
 
 // Prices below are staging fixtures from the archived wizard, never production rules.
 export const testOptions = [
@@ -30,8 +31,12 @@ export function requestKey(req: PayloadRequest) {
   return `${req.user!.id}:${key}`
 }
 export async function checkoutConfiguration(req: PayloadRequest) {
-  if (!simulationsEnabled()) throw new DomainError(503, 'LOGISTICS_NOT_CONFIGURED', 'Тарифы логистики ещё не настроены.')
+  const simulation = simulationsEnabled()
+  if (!simulation && process.env.APP_ENV !== 'production') throw new DomainError(503, 'LOGISTICS_NOT_CONFIGURED', 'Тарифы логистики ещё не настроены.')
   const warehouses = await req.payload.find({ collection: 'warehouses', req, overrideAccess: true, depth: 0, limit: 20, where: { active: { equals: true } } })
+  if (!simulation) {
+    return { simulation, addressSuggestions: addressSuggestionsEnabled(), dates: [], slots: [], addresses: [], options: [], insuranceRate: 0, insuranceMinPremium: 0, turnkeyFee: 0, courierFee: 0, returnFee: 0, extraTripFee: 0, itemsPerTrip: 1, warehouses: warehouses.docs.filter(w => w.address?.trim()).map(w => ({ id: w.id, name: w.name, title: w.name, address: w.address!, hours: '' })) }
+  }
   const dates = Array.from({ length: 14 }, (_, index) => {
     const date = new Date(); date.setUTCDate(date.getUTCDate() + index + 2)
     const id = date.toISOString().slice(0, 10)
@@ -41,18 +46,19 @@ export async function checkoutConfiguration(req: PayloadRequest) {
 }
 export async function quoteOrder(req: PayloadRequest, kind: 'intake' | 'return', data: any) {
   const config = await checkoutConfiguration(req)
+  const documents = config.simulation ? undefined : requirePublishedDocuments()
   if (!['pickup', 'courier'].includes(data.fulfillment)) throw invalid('Выберите способ передачи.')
-  const warehouse = config.warehouses.find(w => w.id === data.warehouseID) || (!data.warehouseID ? config.warehouses[0] : null)
-  if (!warehouse) throw invalid('Выберите доступный склад.')
-  const date = text(data.date, 10), slot = text(data.slot, 30), address = text(data.address, 500).replace(/\s+/g, ' ').trim()
-  const scheduled = kind === 'return' || data.fulfillment === 'courier'
+  let warehouse = config.warehouses.find(w => w.id === data.warehouseID) || (!data.warehouseID ? config.warehouses[0] : null)
+  if (!warehouse && (config.simulation || kind === 'intake')) throw invalid('Выберите доступный склад.')
+  const date = config.simulation ? text(data.date, 10) : '', slot = config.simulation ? text(data.slot, 30) : ''
+  const address = text(data.address, 500).replace(/\s+/g, ' ').trim()
+  const scheduled = config.simulation && (kind === 'return' || data.fulfillment === 'courier')
   if (scheduled && (!config.dates.some(d => d.id === date) || !testSlots.includes(slot))) throw invalid('Выберите доступные дату и время.')
-  const phone = data.fulfillment === 'courier' ? normalizePhone(data.phone) : ''
+  const phone = config.simulation ? (data.fulfillment === 'courier' ? normalizePhone(data.phone) : '') : normalizePhone(req.user?.phone)
   if (data.fulfillment === 'courier' && address.length < 8) throw invalid('Укажите улицу и номер дома целиком.')
   // Checkout is simulation-only. The sample catalog is not an address registry:
   // accept manual addresses without claiming a real delivery-zone check.
   if (data.fulfillment === 'courier' && testAddresses.some(a => !a.inZone && a.value.toLocaleLowerCase('ru-RU') === address.toLocaleLowerCase('ru-RU'))) throw invalid('Адрес вне тестовой зоны доставки.')
-  const logistics = { fulfillment: data.fulfillment, warehouse, address: data.fulfillment === 'courier' ? address : warehouse.address, date, slot, visitAt: scheduled ? new Date(`${date}T${slot.slice(0, 5)}:00+03:00`).toISOString() : null, phone, apartment: text(data.apartment, 30), intercom: text(data.intercom, 30), entrance: text(data.entrance, 30), floor: text(data.floor, 30), comment: text(data.comment, 500) }
   const current = await req.payload.find({ collection: 'storage-items', req, overrideAccess: false, depth: 0, limit: 1000, where: { status: { in: ['stored', 'reserved', 'picked'] } } })
   const currentMonthly = current.docs.reduce((n, i) => n + i.monthlyPrice, 0)
   let lines: any[] = [], units: any[] = [], services: any[] = [], service = 'self', declaredValue = 0, insurancePremium = 0
@@ -65,39 +71,53 @@ export async function quoteOrder(req: PayloadRequest, kind: 'intake' | 'return',
       const quantity = Number(raw.quantity), tariffID = uuid(raw.tariffID)
       if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20 || lines.some(l => l.tariffID === tariffID)) throw invalid('Неверное количество или повторная позиция.')
       const tariff = await req.payload.findByID({ collection: 'tariffs', id: tariffID, req, overrideAccess: false, depth: 0 })
-      if (!tariff.active || tariff.kind !== 'storage' || !tariff.testOnly) throw invalid('Тестовый тариф недоступен.')
+      if (!tariff.active || tariff.kind !== 'storage' || Boolean(tariff.testOnly) !== config.simulation) throw invalid('Тариф хранения недоступен.')
       lines.push({ tariffID, quantity, title: tariff.name, type: tariff.itemType, monthlyPrice: tariff.monthlyPrice, description: text(raw.description, 500) })
     }
     if (lines.reduce((n, l) => n + l.quantity, 0) > 50) throw invalid('Не более 50 вещей в заявке.')
     if (data.oversize?.length) throw invalid('Для негабаритной вещи сначала нужен индивидуальный расчёт менеджера.')
     if (data.options !== undefined && (!Array.isArray(data.options) || new Set(data.options).size !== data.options.length)) throw invalid('Неверные услуги.')
     services = (data.options || []).map((code: string) => {
-      const option = testOptions.find(o => o.id === code && (!o.turnkeyOnly || service === 'turnkey'))
+      const option = config.options.find(o => o.id === code && (!o.turnkeyOnly || service === 'turnkey'))
       if (!option) throw invalid('Услуга недоступна.')
       return { ...option, status: 'Заказана' }
     })
     declaredValue = Number(data.insuranceValue || 0)
     if (!Number.isFinite(declaredValue) || declaredValue < 0 || declaredValue > 100_000_000 || (declaredValue > 0 && declaredValue < 1000)) throw invalid('Проверьте объявленную стоимость.')
+    if (declaredValue && !config.simulation) throw invalid('Страхование согласовывается с сотрудником.')
     insurancePremium = declaredValue ? Math.max(config.insuranceMinPremium, Math.round(declaredValue * config.insuranceRate)) : 0
     if (declaredValue) services.push({ id: 'insurance', title: 'Страхование (симуляция)', price: insurancePremium, kind: 'monthly', status: 'Заказана', insuredValue: declaredValue })
   } else {
     if (!Array.isArray(data.itemIDs) || !data.itemIDs.length || data.itemIDs.length > 50) throw invalid('Выберите вещи для возврата.')
     const ids = data.itemIDs.map(uuid).sort()
     if (new Set(ids).size !== ids.length) throw invalid('Вещи не должны повторяться.')
+    const storedWarehouses = new Set<string>()
     for (const id of ids) {
       const item = await req.payload.findByID({ collection: 'storage-items', id, req, overrideAccess: false, depth: 0 })
       const activeIntake = await req.payload.count({ collection: 'orders', req, overrideAccess: false, where: { and: [{ type: { equals: 'intake' } }, { status: { not_in: ['completed', 'cancelled'] } }, { items: { in: [id] } }] } })
       if (relationID(item.owner) !== req.user!.id || item.status !== 'stored' || item.blockReason || activeIntake.totalDocs) throw new DomainError(409, 'ITEM_UNAVAILABLE', 'Статус вещи изменился. Обновите список возврата.')
+      if (!config.simulation) {
+        const cellID = relationID(item.cell)
+        if (!cellID) throw invalid('Место хранения нужно уточнить через поддержку.')
+        const cell = await req.payload.findByID({ collection: 'cells', id: cellID, req, overrideAccess: true, depth: 0 })
+        storedWarehouses.add(relationID(cell.warehouse))
+      }
       units.push({ id: item.id, internalID: item.internalID, title: item.title, type: item.type, description: item.description || '', monthlyPrice: item.monthlyPrice, startedAt: item.startedAt, seal: item.seal, barcode: item.barcode, contents: item.contents })
     }
+    if (!config.simulation) {
+      if (storedWarehouses.size !== 1) throw invalid('Создайте отдельную заявку на каждый склад.')
+      warehouse = config.warehouses.find(w => storedWarehouses.has(w.id)) ?? null
+    }
   }
+  if (!warehouse) throw invalid('Склад недоступен. Обратитесь в поддержку.')
+  const logistics = { fulfillment: data.fulfillment, warehouse, address: data.fulfillment === 'courier' ? address : warehouse.address, date, slot, visitAt: scheduled ? new Date(`${date}T${slot.slice(0, 5)}:00+03:00`).toISOString() : null, phone, apartment: text(data.apartment, 30), intercom: text(data.intercom, 30), entrance: text(data.entrance, 30), floor: text(data.floor, 30), comment: text(data.comment, 500) }
   const quantity = kind === 'intake' ? lines.reduce((n, l) => n + l.quantity, 0) : units.length
   const monthly = kind === 'intake' ? lines.reduce((n, l) => n + l.quantity * l.monthlyPrice, 0) + insurancePremium : 0
   const selectedMonthly = units.reduce((n, i) => n + i.monthlyPrice, 0), trips = Math.ceil(quantity / config.itemsPerTrip)
   const deliveryPrice = kind === 'intake' ? service === 'turnkey' ? config.turnkeyFee : data.fulfillment === 'courier' ? config.courierFee : 0 : data.fulfillment === 'courier' ? config.returnFee + (trips - 1) * config.extraTripFee : 0
   const once = deliveryPrice + services.filter(s => s.kind === 'once').reduce((n, s) => n + s.price, 0)
   const input = { items: lines.map(l => ({ tariffID: l.tariffID, quantity: l.quantity, description: l.description })), itemIDs: units.map(i => i.id), service, fulfillment: logistics.fulfillment, warehouseID: warehouse.id, address, date, slot, phone, apartment: logistics.apartment, intercom: logistics.intercom, entrance: logistics.entrance, floor: logistics.floor, comment: logistics.comment, options: services.filter(s => s.id !== 'insurance').map(s => s.id), insuranceValue: declaredValue }
-  const quote = { kind, input, lines, units, services, logistics, quantity, trips, monthly, once, amount: monthly + once, currentMonthly, futureMonthly: kind === 'return' ? Math.max(0, currentMonthly - selectedMonthly) : currentMonthly + monthly, deliveryPrice, subtype: units.length === current.docs.length ? 'full' : 'partial', simulation: true }
+  const quote = { kind, input, lines, units, services, logistics, quantity, trips, monthly, once, amount: monthly + once, currentMonthly, futureMonthly: kind === 'return' ? Math.max(0, currentMonthly - selectedMonthly) : currentMonthly + monthly, deliveryPrice, subtype: units.length === current.docs.length ? 'full' : 'partial', simulation: config.simulation, ...(documents ? { documents } : {}) }
   return { ...quote, hash: fingerprint(quote) }
 }
 export async function commitQuotedOrder(req: PayloadRequest, quote: any, key: string, requestHash: string, paymentID?: string) {

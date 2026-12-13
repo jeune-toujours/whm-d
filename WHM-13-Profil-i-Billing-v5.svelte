@@ -104,6 +104,7 @@
     initialTheme = 'bumblebee',
     otpLength = 4,
     simulation = false,
+    production = false,
     onLoadProfile = defaultLoadProfile,
     onSaveProfile = defaultSaveProfile,
     onRequestPhoneChange = defaultRequestPhoneChange,
@@ -459,7 +460,7 @@
   <main class="page-shell profile-shell">
     <div class="page-heading">
       <h1>Профиль и биллинг</h1>
-      <p>Личные данные и оплата хранения.</p>
+      <p>{production ? 'Личные данные и стоимость хранения.' : 'Личные данные и оплата хранения.'}</p>
     </div>
 
     {#if loadError}
@@ -502,15 +503,15 @@
         <div class="profile-column">
           <section data-slot="card" class="section-card billing-card">
             <div class="section-head">
-              <h2>Хранение и оплата</h2>
-              <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={onOpenSubscription}>Подробнее</button>
+              <h2>{production ? 'Хранение' : 'Хранение и оплата'}</h2>
+              {#if !production}<button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={onOpenSubscription}>Подробнее</button>{/if}
             </div>
             <div class="billing-summary">
               <span class="field-label">Стоимость хранения в месяц</span>
               <strong>{formatMoney(monthlyPrice)}</strong>
-              {#if nextChargeDate}<span class="field-caption">Следующее списание · {nextChargeDate}</span>{/if}
+              {#if nextChargeDate && !production}<span class="field-caption">Следующее списание · {nextChargeDate}</span>{/if}
             </div>
-
+            {#if !production}
             <div class="payment-row">
               <div>
                 <span class="field-label">Способ оплаты</span>
@@ -542,8 +543,9 @@
             {#if pauseBlockedMessage}
               <p class="inline-note warning" role="alert">{pauseBlockedMessage}</p>
             {/if}
+            {/if}
           </section>
-          <section data-slot="card" class="section-card">
+          {#if !production}<section data-slot="card" class="section-card">
             <div class="section-head">
               <h2>Последние платежи</h2>
               <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={onOpenAllPayments}>Вся история</button>
@@ -569,13 +571,13 @@
                 <p class="inline-note">Платежей пока нет.</p>
               {/if}
             </div>
-          </section>
+          </section>{/if}
         </div>
       </div>
 
       <section data-slot="card" class="section-card account-actions">
         <button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={requestLogout}>Выйти</button>
-        <button class="danger-link" type="button" onclick={requestDeleteAccount}>{simulation ? 'Отключить тестовый аккаунт' : 'Удалить аккаунт'}</button>
+        <button class="danger-link" type="button" onclick={requestDeleteAccount}>{simulation ? 'Отключить тестовый аккаунт' : production ? 'Отключить аккаунт' : 'Удалить аккаунт'}</button>
         {#if deleteBlockedMessage}
           <p class="inline-note warning" role="alert">
             {deleteBlockedMessage}
@@ -728,11 +730,11 @@
         tabindex="-1"
       >
         <button data-slot="button" class="modal-close {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Закрыть" onclick={() => (deleteConfirmOpen = false)}><X aria-hidden="true" /></button>
-        <h2 id="delete-modal-title">{simulation ? 'Отключить тестовый аккаунт?' : 'Удалить аккаунт без возможности восстановления?'}</h2>
-        <p>{simulation ? 'Вход будет отключён. Записи и история операций сохранятся для проверки. Правила удаления персональных данных ещё не утверждены.' : 'Это действие необратимо. Личные данные и история будут удалены согласно регламенту.'}</p>
+        <h2 id="delete-modal-title">{simulation ? 'Отключить тестовый аккаунт?' : production ? 'Отключить аккаунт?' : 'Удалить аккаунт без возможности восстановления?'}</h2>
+        <p>{simulation ? 'Вход будет отключён. Записи и история операций сохранятся для проверки. Правила удаления персональных данных ещё не утверждены.' : production ? 'Вход в аккаунт будет отключён. Вопросы по персональным данным можно направить в поддержку.' : 'Это действие необратимо. Личные данные и история будут удалены согласно регламенту.'}</p>
         <div class="modal-actions">
           <button class="danger-button" type="button" disabled={deleteBusy} onclick={confirmDeleteAccount}>
-            {deleteBusy ? 'Обрабатываем…' : simulation ? 'Отключить аккаунт' : 'Удалить аккаунт'}
+            {deleteBusy ? 'Обрабатываем…' : simulation || production ? 'Отключить аккаунт' : 'Удалить аккаунт'}
           </button>
           <button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={() => (deleteConfirmOpen = false)}>Отмена</button>
         </div>

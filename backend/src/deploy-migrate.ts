@@ -2,6 +2,7 @@ import { getPayload } from 'payload'
 import type { PostgresAdapter } from '@payloadcms/db-postgres'
 import config from './payload.config'
 import { seedProductImages } from './product-images'
+import { bootstrapAdmin } from './bootstrap-admin'
 
 if (process.env.WHM_BUILD === '1' || process.env.DATABASE_PUSH === 'true') throw new Error('Deployment requires runtime credentials and migrations, never schema push')
 const payload = await getPayload({ config, cron: false })
@@ -19,6 +20,10 @@ try {
   console.log('WHM schema migrations complete')
   await seedProductImages(payload)
   console.log('WHM product images available')
+  if (process.env.APP_ENV === 'production' && process.env.BOOTSTRAP_ADMIN_PASSWORD) {
+    const created = await bootstrapAdmin(payload, process.env.BOOTSTRAP_ADMIN_EMAIL, process.env.BOOTSTRAP_ADMIN_PASSWORD)
+    if (created) console.log('Administrator created. Remove bootstrap password from runtime environment.')
+  }
 } finally {
   await connection.query("SELECT pg_advisory_unlock(hashtextextended('whm-schema-migrations', 0))")
   connection.release()

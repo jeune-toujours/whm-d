@@ -11,9 +11,9 @@
   },
   "production": {
     "branch": "main",
-    "domain": "https://whm.pikman.studio",
+    "domain": "https://hivebox.pro",
     "environment": "dsi9yru0uzfguyr8mamfpccc",
-    "frontend": "9yznztdvdffxgs41qlfd8wjm",
-    "backend": null
+    "frontend": "vbkimzwncxsyw9l1sohd4iey",
+    "backend": "xotuqlh4096unbjc1sqohm9s"
   }
 }

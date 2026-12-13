@@ -1,5 +1,6 @@
 <script>
   import { documents } from '../documents.js';
+  let { production = false } = $props();
 </script>
 
 <footer class="app-footer">
@@ -9,12 +10,12 @@
         <a href={'#/documents/' + slug}>{title}</a>
       {/each}
     </nav>
-    <address aria-label="Тестовые контактные данные">
+    {#if !production}<address aria-label="Тестовые контактные данные">
       <span>ООО «Хайвбокс»</span>
       <span>+7 (000) 000-00-00</span>
       <span>support@hivebox.example</span>
       <span>г. Москва, адрес уточняется</span>
-    </address>
+    </address>{/if}
   </div>
 </footer>
 

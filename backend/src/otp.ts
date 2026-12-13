@@ -65,6 +65,7 @@ export const authEndpoints = [
     return json(result)
   }),
   endpoint('/auth/verify-otp', 'post', async req => {
+    requirePublishedDocuments()
     const data = await body(req), phone = normalizePhone(data.phone), code = text(data.code, 8), phoneKey = digest(`phone:${phone}`)
     if (!/^\d{6}$/.test(code)) throw new DomainError(400, 'INVALID_OTP', 'Введите шестизначный код.')
     const result = await transaction(req, [`otp:${phoneKey}`, `phone-claim:${phoneKey}`], async () => {

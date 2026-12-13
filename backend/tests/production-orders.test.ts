@@ -2,10 +2,27 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { PayloadRequest } from 'payload'
 import { quoteOrder } from '../src/ordering'
+import { authEndpoints } from '../src/otp'
 
 const warehouseID = '63c70b40-d60d-43e8-a3df-595b28377af2'
 const tariffID = '65039ced-105e-4f20-ab67-4517f421e82e'
 const baseInput = { items: [{ tariffID, quantity: 2 }], fulfillment: 'courier', service: 'self', warehouseID, address: 'Москва, Тверская, 18' }
+
+test('public production preview blocks both OTP entry points before reading the request body', async ({ mock }) => {
+  const origin = 'https://hivebox.pro'
+  mock.property(process, 'env', { APP_ENV: 'production', APP_URL: origin, NODE_ENV: 'test' })
+  const readBody = mock.fn()
+  const req = { headers: new Headers({ origin, 'content-type': 'application/json' }), json: readBody } as unknown as PayloadRequest
+
+  for (const path of ['/auth/request-otp', '/auth/verify-otp']) {
+    const route = authEndpoints.find(endpoint => endpoint.path === path)
+    assert.ok(route)
+    const response = await route.handler(req)
+    assert.equal(response.status, 503)
+    assert.equal((await response.json()).code, 'DOCUMENTS_NOT_CONFIGURED')
+  }
+  assert.equal(readBody.mock.callCount(), 0)
+})
 
 test('production quotes use real tariffs, a verified contact and no promised courier appointment', async ({ mock }) => {
   mock.property(process, 'env', {

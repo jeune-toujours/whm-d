@@ -10,7 +10,7 @@ const baseInput = { items: [{ tariffID, quantity: 2 }], fulfillment: 'courier', 
 
 test('public production preview blocks both OTP entry points before reading the request body', async ({ mock }) => {
   const origin = 'https://hivebox.pro'
-  mock.property(process, 'env', { APP_ENV: 'production', APP_URL: origin })
+  mock.property(process, 'env', { APP_ENV: 'production', APP_URL: origin, NODE_ENV: 'test' })
   const readBody = mock.fn()
   const req = { headers: new Headers({ origin, 'content-type': 'application/json' }), json: readBody } as unknown as PayloadRequest
 

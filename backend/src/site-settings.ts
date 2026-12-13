@@ -1,6 +1,7 @@
 import { DomainError } from './domain'
 
 export function siteSettings() {
+  const production = process.env.APP_ENV === 'production'
   const documentURLs = {
     'user-agreement': process.env.PUBLIC_USER_AGREEMENT_URL,
     'privacy-policy': process.env.PUBLIC_PRIVACY_POLICY_URL,
@@ -15,7 +16,8 @@ export function siteSettings() {
     } catch { /* Leave unavailable until an approved HTTPS URL is set. */ }
   }
   return {
-    production: process.env.APP_ENV === 'production',
+    production,
+    privatePilot: production && process.env.WHM_PRIVATE_PILOT === 'true',
     documents,
     documentsReady: Object.keys(documents).length === Object.keys(documentURLs).length,
   }
@@ -23,7 +25,7 @@ export function siteSettings() {
 
 export function requirePublishedDocuments() {
   const settings = siteSettings()
-  if (settings.production && !settings.documentsReady) {
+  if (settings.production && !settings.privatePilot && !settings.documentsReady) {
     throw new DomainError(503, 'DOCUMENTS_NOT_CONFIGURED', 'Оформление будет доступно после публикации документов.')
   }
   return settings.documents

@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import type { PayloadRequest } from 'payload'
 import { quoteOrder } from '../src/ordering'
 import { authEndpoints } from '../src/otp'
+import { requirePublishedDocuments, siteSettings } from '../src/site-settings'
 
 const warehouseID = '63c70b40-d60d-43e8-a3df-595b28377af2'
 const tariffID = '65039ced-105e-4f20-ab67-4517f421e82e'
@@ -22,6 +23,23 @@ test('public production preview blocks both OTP entry points before reading the 
     assert.equal((await response.json()).code, 'DOCUMENTS_NOT_CONFIGURED')
   }
   assert.equal(readBody.mock.callCount(), 0)
+})
+
+test('the private pilot opens production account access before publishing documents', async ({ mock }) => {
+  const origin = 'https://hivebox.pro'
+  mock.property(process, 'env', { APP_ENV: 'production', APP_URL: origin, NODE_ENV: 'test', WHM_PRIVATE_PILOT: 'true' })
+  assert.equal(siteSettings().privatePilot, true)
+  assert.deepEqual(requirePublishedDocuments(), {})
+
+  const readBody = mock.fn(async () => null)
+  const req = { headers: new Headers({ origin, 'content-type': 'application/json' }), json: readBody } as unknown as PayloadRequest
+  for (const path of ['/auth/request-otp', '/auth/verify-otp']) {
+    const route = authEndpoints.find(endpoint => endpoint.path === path)
+    assert.ok(route)
+    const response = await route.handler(req)
+    assert.equal(response.status, 400)
+  }
+  assert.equal(readBody.mock.callCount(), 2)
 })
 
 test('production quotes use real tariffs, a verified contact and no promised courier appointment', async ({ mock }) => {

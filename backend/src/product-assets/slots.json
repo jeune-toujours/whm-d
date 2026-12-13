@@ -1,0 +1,146 @@
+[
+  {
+    "slot": "error-401-dark",
+    "label": "Доступ ограничен · тёмная тема",
+    "width": 1670,
+    "height": 941
+  },
+  {
+    "slot": "error-401",
+    "label": "Доступ ограничен · светлая тема",
+    "width": 1671,
+    "height": 941
+  },
+  {
+    "slot": "error-404-dark",
+    "label": "Страница не найдена · тёмная тема",
+    "width": 1672,
+    "height": 941
+  },
+  {
+    "slot": "error-404",
+    "label": "Страница не найдена · светлая тема",
+    "width": 1672,
+    "height": 941
+  },
+  {
+    "slot": "box-s",
+    "label": "Каталог · коробка S",
+    "width": 1254,
+    "height": 1254
+  },
+  {
+    "slot": "box-m",
+    "label": "Каталог · коробка M",
+    "width": 1254,
+    "height": 1254
+  },
+  {
+    "slot": "box-l",
+    "label": "Каталог · коробка L",
+    "width": 1254,
+    "height": 1254
+  },
+  {
+    "slot": "box-xl",
+    "label": "Каталог · коробка XL",
+    "width": 1254,
+    "height": 1254
+  },
+  {
+    "slot": "item-bicycle",
+    "label": "Каталог · велосипед",
+    "width": 1254,
+    "height": 1254
+  },
+  {
+    "slot": "item-clothing",
+    "label": "Каталог · одежда",
+    "width": 1254,
+    "height": 1254
+  },
+  {
+    "slot": "item-furniture",
+    "label": "Каталог · мебель",
+    "width": 1254,
+    "height": 1254
+  },
+  {
+    "slot": "item-photo-placeholder-dark",
+    "label": "Вещь без фото · тёмная тема",
+    "width": 1254,
+    "height": 1254
+  },
+  {
+    "slot": "item-photo-placeholder",
+    "label": "Вещь без фото · светлая тема",
+    "width": 1254,
+    "height": 1254
+  },
+  {
+    "slot": "item-luggage",
+    "label": "Каталог · чемодан",
+    "width": 1254,
+    "height": 1254
+  },
+  {
+    "slot": "onboarding-pickup",
+    "label": "Онбординг · 1. Заберём вещи",
+    "width": 1672,
+    "height": 941
+  },
+  {
+    "slot": "onboarding-safe-storage",
+    "label": "Онбординг · 2. Безопасное хранение",
+    "width": 1672,
+    "height": 941
+  },
+  {
+    "slot": "onboarding-return",
+    "label": "Онбординг · 3. Возврат вещей",
+    "width": 1672,
+    "height": 941
+  },
+  {
+    "slot": "item-other",
+    "label": "Каталог · другое и негабарит",
+    "width": 1254,
+    "height": 1254
+  },
+  {
+    "slot": "item-painting",
+    "label": "Каталог · картина",
+    "width": 1254,
+    "height": 1254
+  },
+  {
+    "slot": "warehouse-self-service",
+    "label": "Сдача и возврат · самостоятельно через склад",
+    "width": 1670,
+    "height": 941
+  },
+  {
+    "slot": "request-confirmed",
+    "label": "Сдача и возврат · подтверждение заявки",
+    "width": 1672,
+    "height": 941
+  },
+  {
+    "slot": "intake-courier-pickup",
+    "label": "Сдача · курьер заберёт коробки",
+    "width": 1672,
+    "height": 941
+  },
+  {
+    "slot": "courier-full-service",
+    "label": "Сдача с упаковкой и возврат курьером",
+    "width": 1672,
+    "height": 941
+  },
+  {
+    "slot": "intake-self-pack",
+    "label": "Сдача · упакую сам",
+    "width": 1671,
+    "height": 941
+  }
+]

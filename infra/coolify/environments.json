@@ -1,0 +1,19 @@
+{
+  "project": "b3vm1syboizzaw6venw06c2w",
+  "server": "i74mmsoxfwnlhhbiwraaezjp",
+  "githubApp": "dzoynu1fimzvczvcwdwplc3f",
+  "staging": {
+    "branch": "develop",
+    "domain": "https://test-whm.pikman.studio",
+    "environment": "grycolm503bbwmkeckbvptx5",
+    "frontend": "b7gtr016tzkmxnwtshutdnir",
+    "backend": "zwdrcxkmdid0dxhdndj2xjeh"
+  },
+  "production": {
+    "branch": "main",
+    "domain": "https://hivebox.pro",
+    "environment": "dsi9yru0uzfguyr8mamfpccc",
+    "frontend": "vbkimzwncxsyw9l1sohd4iey",
+    "backend": "xotuqlh4096unbjc1sqohm9s"
+  }
+}

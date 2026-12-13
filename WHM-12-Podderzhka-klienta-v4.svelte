@@ -1,5 +1,9 @@
 <script>
-  import { Check, ChevronLeft, Monitor, Moon, Sun, TriangleAlert, Warehouse, X } from '@lucide/svelte';
+  import SupportFaq from './src/components/SupportFaq.svelte';
+  import AppHeader from './src/components/AppHeader.svelte';
+  import { buttonVariants } from '$lib/components/ui/button/index.js';
+  import { Check, Monitor, TriangleAlert, Warehouse, X } from '@lucide/svelte';
+  import { clientMediaURL } from './src/api.js';
   /*
    * WHM-12 — Поддержка клиента
    *
@@ -76,6 +80,7 @@
     in_progress: 'В работе',
     answered: 'Получен ответ',
     resolved: 'Решено',
+    answered: 'Получен ответ',
     rejected: 'Отклонено'
   };
 
@@ -122,18 +127,22 @@
 
   let {
     initialTheme = 'bumblebee',
+    live = false,
+    liveTickets = null,
     initialType = null,
     initialContext = null,
     onLoadContextOptions = defaultLoadContextOptions,
     onSubmitIncident = defaultSubmitIncident,
     onSubmitTechnical = defaultSubmitTechnical,
     onLoadTickets = defaultLoadTickets,
+    onOpenRelatedItem = () => {},
     onOpenRelatedOrder = () => {},
     onReplyTicket = defaultReplyTicket,
-    onGoHome = () => {}
+    onGoHome = () => {},
+    loadQuestions = () => []
   } = $props();
 
-  let theme = $state('bumblebee');
+  let theme = $derived(initialTheme);
   let initialized = $state(false);
 
   let screen = $state('select');
@@ -144,6 +153,8 @@
   let selectedOrderId = $state('');
   let incidentDescription = $state('');
   let incidentAttachments = $state([]);
+  let incidentFileInput;
+  let technicalFileInput;
   let incidentAttempted = $state(false);
 
   let technicalSection = $state('');
@@ -155,6 +166,7 @@
   let submitting = $state(false);
 
   let lastTicketId = $state('');
+  let submissionKey = $state(crypto.randomUUID());
   let lastExpectedResponse = $state('');
   let lastTicketType = $state('');
 
@@ -165,20 +177,31 @@
   let ticketsError = $state(false);
 
   let selectedTicket = $state(null);
+  $effect(() => {
+    if (liveTickets) {
+      tickets = liveTickets;
+      if (selectedTicket) selectedTicket = liveTickets.find(t => t.id === selectedTicket.id) || selectedTicket;
+    }
+  });
   let replyMessage = $state('');
+  let replyKey = $state(crypto.randomUUID());
   let replyBusy = $state(false);
   let replyError = $state('');
 
   $effect.pre(() => {
     if (initialized) return;
-    theme = initialTheme;
     initialized = true;
+
+    const linkedTicket = initialContext?.ticketID && liveTickets?.find(ticket => ticket.id === initialContext.ticketID);
+    if (initialContext?.ticketID) { if (linkedTicket) openTicket(linkedTicket); else void openList(); return; }
 
     if (initialType === 'incident' || initialType === 'technical') {
       ticketType = initialType;
       screen = 'form';
       if (initialContext?.orderId) {
         selectedOrderId = initialContext.orderId;
+      } else if (initialContext?.unitId) {
+        selectedOrderId = `item:${initialContext.unitId}`;
       }
       if (initialType === 'incident' && initialContext?.note) {
         incidentDescription = initialContext.note;
@@ -186,13 +209,9 @@
       if (initialType === 'technical' && initialContext?.note) {
         technicalDescription = initialContext.note;
       }
+      if (initialType === 'incident') queueMicrotask(() => selectType('incident'));
     }
   });
-
-  function toggleTheme() {
-    theme = isDark ? 'bumblebee' : 'halloween';
-    window.dispatchEvent(new CustomEvent('whm-theme-change', { detail: theme }));
-  }
 
   function mergeTickets(fetched) {
     const fetchedIds = new Set(fetched.map((ticket) => ticket.id));
@@ -219,6 +238,7 @@
       contextOptionsLoading = true;
       try {
         contextOptions = await onLoadContextOptions();
+        if (initialContext?.orderId && !contextOptions.some(o=>o.orderId===initialContext.orderId)) contextOptions = [{orderId:initialContext.orderId,title:initialContext.orderNumber || 'Выбранный заказ',caption:'Контекст обращения'},...contextOptions];
         if (!selectedOrderId && contextOptions.length > 0) {
           selectedOrderId = contextOptions[0].orderId;
         }
@@ -229,6 +249,7 @@
   }
 
   function attachIncidentFile() {
+    if (live) { incidentFileInput?.click(); return; }
     incidentAttachments = [...incidentAttachments, { name: `Фото_${incidentAttachments.length + 1}.jpg` }];
   }
 
@@ -237,6 +258,7 @@
   }
 
   function attachTechnicalFile() {
+    if (live) { technicalFileInput?.click(); return; }
     technicalAttachments = [...technicalAttachments, { name: `Скриншот_${technicalAttachments.length + 1}.png` }];
   }
 
@@ -261,7 +283,9 @@
     try {
       const trimmedDescription = incidentDescription.trim();
       const result = await onSubmitIncident({
-        orderId: selectedOrderId,
+        operationKey: submissionKey,
+        orderId: initialContext?.orderId || (selectedOrderId.startsWith('item:') ? undefined : selectedOrderId),
+        unitId: initialContext?.unitId || contextOptions.find(o=>o.orderId === selectedOrderId)?.unitId,
         description: trimmedDescription,
         attachments: incidentAttachments
       });
@@ -276,9 +300,10 @@
         shortDescription: shortenText(trimmedDescription),
         status: 'submitted',
         updatedAt: 'Только что',
-        relatedOrderId: selectedOrderId,
+        relatedOrderId: selectedOrderId.startsWith('item:') ? null : selectedOrderId,
         messages: [{ author: 'client', text: trimmedDescription, date: 'Только что' }]
       });
+      submissionKey = crypto.randomUUID();
       lastTicketId = ticketId;
       lastExpectedResponse = result?.expectedResponse || '';
       lastTicketType = 'incident';
@@ -303,6 +328,7 @@
     try {
       const trimmedDescription = technicalDescription.trim();
       const result = await onSubmitTechnical({
+        operationKey: submissionKey,
         section: technicalSection,
         description: trimmedDescription,
         attachments: technicalAttachments
@@ -320,6 +346,7 @@
         updatedAt: 'Только что',
         messages: [{ author: 'client', text: trimmedDescription, date: 'Только что' }]
       });
+      submissionKey = crypto.randomUUID();
       lastTicketId = ticketId;
       lastExpectedResponse = result?.expectedResponse || '';
       lastTicketType = 'technical';
@@ -364,16 +391,17 @@
     replyBusy = true;
     replyError = '';
     try {
-      const result = await onReplyTicket(selectedTicket.id, replyMessage.trim());
+      const result = await onReplyTicket(selectedTicket.id, replyMessage.trim(), replyKey);
       if (result?.ok === false) {
         replyError = result.message || 'Не удалось отправить сообщение.';
         return;
       }
-      selectedTicket.messages = [
+      if (!live) selectedTicket.messages = [
         ...selectedTicket.messages,
         { author: 'client', text: replyMessage.trim(), date: 'Сейчас' }
       ];
       replyMessage = '';
+      replyKey = crypto.randomUUID();
     } catch (error) {
       replyError = 'Нет соединения. Попробуйте ещё раз.';
     } finally {
@@ -391,7 +419,8 @@
 
   function resetToSelect() {
     ticketType = '';
-    selectedOrderId = '';
+    submissionKey = crypto.randomUUID();
+    selectedOrderId = initialContext?.orderId || '';
     incidentDescription = '';
     incidentAttachments = [];
     incidentAttempted = false;
@@ -403,7 +432,6 @@
     screen = 'select';
   }
 
-  let isDark = $derived(theme === 'halloween');
   let canReplyToTicket = $derived(
     selectedTicket && selectedTicket.status !== 'resolved' && selectedTicket.status !== 'rejected'
   );
@@ -417,38 +445,26 @@
   <meta name="description" content="Обращения по вещам на хранении и техническим проблемам" />
 </svelte:head>
 
+{#if live}
+  <input hidden type="file" bind:this={incidentFileInput} accept="image/jpeg,image/png,image/webp,video/mp4,application/pdf" onchange={e => { if (incidentAttachments.length < 5 && e.currentTarget.files?.[0]) incidentAttachments = [...incidentAttachments, { name:e.currentTarget.files[0].name, file:e.currentTarget.files[0] }]; e.currentTarget.value = ''; }} />
+  <input hidden type="file" bind:this={technicalFileInput} accept="image/jpeg,image/png,image/webp,video/mp4,application/pdf" onchange={e => { if (technicalAttachments.length < 5 && e.currentTarget.files?.[0]) technicalAttachments = [...technicalAttachments, { name:e.currentTarget.files[0].name, file:e.currentTarget.files[0] }]; e.currentTarget.value = ''; }} />
+{/if}
+
 <div class="whm-app" data-theme={theme}>
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
-  <header class="app-header">
-    <button class="back-button" type="button" aria-label="Назад" onclick={goBack}>
-      <ChevronLeft aria-hidden="true" />
-    </button>
-    <div class="brand" aria-label="Клиентский интерфейс">
-      <span class="system-label">Клиентский интерфейс</span>
-    </div>
-    <button
-      class="icon-button"
-      type="button"
-      aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
-      onclick={toggleTheme}
-    >
-      {#if isDark}
-        <Sun aria-hidden="true" />
-      {:else}
-        <Moon aria-hidden="true" />
-      {/if}
-    </button>
-  </header>
+  <AppHeader {theme} mobileBrand={screen === 'select'} onBack={screen === 'select' ? undefined : goBack} />
 
-  <main class="page-shell">
+  <main class="page-shell support-shell">
     {#if screen === 'select'}
       <div class="page-heading">
         <h1>Чем мы можем помочь?</h1>
         <p>Выберите тип обращения — мы направим его нужной команде.</p>
       </div>
 
+      <div class="support-grid">
+      <section aria-label="Связаться с поддержкой">
       <div class="type-grid">
         <button class="type-card" type="button" onclick={() => selectType('incident')}>
           <span class="type-icon">
@@ -466,7 +482,10 @@
         </button>
       </div>
 
-      <button class="link-button standalone" type="button" onclick={openList}>Мои обращения</button>
+      <button data-slot="button" class="link-button standalone {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={openList}>Мои обращения</button>
+      </section>
+      <SupportFaq {loadQuestions} />
+      </div>
 
     {:else if screen === 'form'}
       {#if ticketType === 'incident'}
@@ -477,7 +496,7 @@
 
         <label class="text-field" class:invalid={missingOrder}>
           <span>Заказ или вещь</span>
-          <select bind:value={selectedOrderId} disabled={contextOptionsLoading}>
+          <select bind:value={selectedOrderId} disabled={contextOptionsLoading || Boolean(initialContext?.orderId || initialContext?.unitId)}>
             <option value="">{contextOptionsLoading ? 'Загружаем список…' : 'Выберите заказ или вещь'}</option>
             {#each contextOptions as option}
               <option value={option.orderId}>{option.title} · {option.caption}</option>
@@ -502,7 +521,7 @@
               </span>
             {/each}
           </div>
-          <button class="secondary-button small" type="button" onclick={attachIncidentFile}>Приложить файл</button>
+          <button data-slot="button" class="secondary-button small {buttonVariants({ variant: 'outline' })}" type="button" onclick={attachIncidentFile}>Приложить файл</button>
         </div>
 
         {#if formError}
@@ -510,7 +529,7 @@
         {/if}
 
         <div class="form-actions">
-          <button class="primary-button" type="button" disabled={submitting} onclick={submitIncident}>
+          <button data-slot="button" class="primary-button {buttonVariants()}" type="button" disabled={submitting} onclick={submitIncident}>
             {submitting ? 'Отправляем…' : 'Отправить обращение'}
           </button>
         </div>
@@ -546,7 +565,7 @@
               </span>
             {/each}
           </div>
-          <button class="secondary-button small" type="button" onclick={attachTechnicalFile}>Приложить файл</button>
+          <button data-slot="button" class="secondary-button small {buttonVariants({ variant: 'outline' })}" type="button" onclick={attachTechnicalFile}>Приложить файл</button>
         </div>
 
         <p class="inline-note">Мы автоматически приложим техническую информацию об устройстве и версии приложения.</p>
@@ -556,14 +575,14 @@
         {/if}
 
         <div class="form-actions">
-          <button class="primary-button" type="button" disabled={submitting} onclick={submitTechnical}>
+          <button data-slot="button" class="primary-button {buttonVariants()}" type="button" disabled={submitting} onclick={submitTechnical}>
             {submitting ? 'Отправляем…' : 'Отправить обращение'}
           </button>
         </div>
       {/if}
 
     {:else if screen === 'confirmation'}
-      <div class="confirmation-card">
+      <div data-slot="card" class="confirmation-card">
         <div class="confirmation-icon" aria-hidden="true">
           <Check aria-hidden="true" />
         </div>
@@ -574,8 +593,8 @@
           <p class="field-caption">{lastExpectedResponse}</p>
         {/if}
         <div class="confirmation-actions">
-          <button class="primary-button" type="button" onclick={openList}>Мои обращения</button>
-          <button class="secondary-button" type="button" onclick={() => { resetToSelect(); onGoHome(); }}>На главный экран</button>
+          <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={openList}>Мои обращения</button>
+          <button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={() => { resetToSelect(); onGoHome(); }}>На главный экран</button>
         </div>
       </div>
 
@@ -589,7 +608,7 @@
         <div class="error-banner" role="alert">
           <TriangleAlert aria-hidden="true" />
           <span>Не удалось загрузить обращения.</span>
-          <button class="link-button" type="button" onclick={openList}>Повторить</button>
+          <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={openList}>Повторить</button>
         </div>
       {:else if ticketsLoading}
         <div class="ticket-card skeleton" aria-hidden="true"></div>
@@ -610,26 +629,28 @@
                 class:resolved={ticket.status === 'resolved'}
                 class:rejected={ticket.status === 'rejected'}
               >
-                {ticketStatusLabel[ticket.status] ?? ticket.status}
+                {ticket.type === 'technical' && ticket.status === 'submitted' ? 'Отправлено' : ticketStatusLabel[ticket.status] ?? ticket.status}
               </span>
             </button>
           {/each}
         </div>
       {/if}
 
-      <button class="link-button standalone" type="button" onclick={() => (screen = 'select')}>Новое обращение</button>
+      <button data-slot="button" class="link-button standalone {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={() => (screen = 'select')}>Новое обращение</button>
 
     {:else if screen === 'detail' && selectedTicket}
+      {#if live && selectedTicket.attachments?.length}<div class="inline-note">Вложения: {#each selectedTicket.attachments as file}<a href={clientMediaURL(file.url)} target="_blank" rel="noopener">{file.filename}</a> {/each}</div>{/if}
       <div class="page-heading">
         <h1>{selectedTicket.shortDescription}</h1>
-        <p>Обращение #{selectedTicket.id} · {ticketStatusLabel[selectedTicket.status] ?? selectedTicket.status}</p>
+        <p>Обращение #{selectedTicket.id} · {selectedTicket.type === 'technical' && selectedTicket.status === 'submitted' ? 'Отправлено' : ticketStatusLabel[selectedTicket.status] ?? selectedTicket.status}</p>
       </div>
 
       {#if selectedTicket.relatedOrderId}
-        <button class="secondary-button small" type="button" onclick={() => onOpenRelatedOrder(selectedTicket)}>
+        <button data-slot="button" class="secondary-button small {buttonVariants({ variant: 'outline' })}" type="button" onclick={() => onOpenRelatedOrder(selectedTicket)}>
           Открыть заказ {selectedTicket.relatedOrderId}
         </button>
       {/if}
+      {#if selectedTicket.relatedItemId}<button data-slot="button" class="secondary-button small {buttonVariants({ variant: 'outline' })}" onclick={()=>onOpenRelatedItem(selectedTicket.relatedItemId)}>Открыть вещь</button>{/if}
 
       <div class="thread">
         {#each selectedTicket.messages as message}
@@ -641,6 +662,7 @@
         {/each}
       </div>
 
+      {#if selectedTicket.closeReason}<p class="inline-note">{selectedTicket.closeReason}</p>{/if}
       {#if canReplyToTicket}
         <label class="text-field">
           <span>Ваше сообщение</span>
@@ -650,7 +672,7 @@
           <p class="inline-note warning" role="alert">{replyError}</p>
         {/if}
         <div class="form-actions">
-          <button class="primary-button" type="button" disabled={replyBusy} onclick={sendReply}>
+          <button data-slot="button" class="primary-button {buttonVariants()}" type="button" disabled={replyBusy} onclick={sendReply}>
             {replyBusy ? 'Отправляем…' : 'Отправить сообщение'}
           </button>
         </div>
@@ -662,6 +684,7 @@
 </div>
 
 <style>
+@layer screens {
   :global(*, *::before, *::after) { box-sizing: border-box; }
   :global(html) { min-width: 320px; background: var(--color-base-100, white); }
   :global(body) { margin: 0; font-family: 'Open Sans', sans-serif; }
@@ -670,12 +693,7 @@
 
   .whm-app {
     --page-gutter: clamp(1rem, 3vw, 2.5rem);
-    --header-height: 4.75rem;
     --content-max: 46rem;
-    --type-h1: clamp(1.9rem, 3.2vw, 2.6rem);
-    --type-heading: clamp(1.1rem, 1.8vw, 1.35rem);
-    --type-body: 1rem;
-    --type-caption: 0.75rem;
     --soft-border: color-mix(in oklab, var(--color-base-content) 12%, transparent);
     --muted-border: color-mix(in oklab, var(--color-base-content) 7%, transparent);
     --soft-content: color-mix(in oklab, var(--color-base-content) 62%, transparent);
@@ -694,75 +712,15 @@
     transition: background-color 200ms ease, color 200ms ease;
   }
 
-  .whm-app[data-theme='bumblebee'] {
-    color-scheme: light;
-    --color-base-100: oklch(100% 0 0);
-    --color-base-200: oklch(97% 0 0);
-    --color-base-content: oklch(20% 0 0);
-    --color-primary: oklch(85% 0.199 91.936);
-    --color-primary-content: oklch(42% 0.095 57.708);
-    --color-warning: oklch(82% 0.189 84.429);
-    --color-error: oklch(70% 0.191 22.216);
-    --color-success: oklch(76% 0.177 163.223);
-    --color-secondary: oklch(75% 0.183 55.934);
-    --radius-field: 0.5rem;
-    --radius-box: 1rem;
-    --border: 1px;
-  }
 
-  .whm-app[data-theme='halloween'] {
-    color-scheme: dark;
-    --color-base-100: oklch(21% 0.006 56.043);
-    --color-base-200: oklch(14% 0.004 49.25);
-    --color-base-content: oklch(84.955% 0 0);
-    --color-primary: oklch(76% 0.188 70.08);
-    --color-primary-content: oklch(19.693% 0.004 196.779);
-    --color-warning: oklch(66.584% 0.157 58.318);
-    --color-error: oklch(65.72% 0.199 27.33);
-    --color-success: oklch(62.705% 0.169 149.213);
-    --color-secondary: oklch(45.98% 0.248 305.03);
-    --radius-field: 0.5rem;
-    --radius-box: 1rem;
-    --border: 1px;
-  }
 
   .ambient { position: fixed; z-index: -1; border-radius: 999px; pointer-events: none; opacity: 0.5; }
   .ambient-one { top: -14rem; right: -12rem; width: 30rem; height: 30rem; background: radial-gradient(circle, var(--primary-faint), transparent 68%); }
   .ambient-two { bottom: -16rem; left: -14rem; width: 34rem; height: 34rem; background: radial-gradient(circle, color-mix(in oklab, var(--color-secondary) 10%, transparent), transparent 67%); }
 
-  .app-header {
-    position: relative;
-    z-index: 20;
-    width: min(100%, var(--content-max));
-    height: var(--header-height);
-    margin: 0 auto;
-    padding: 0 var(--page-gutter);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .brand { display: flex; align-items: center; gap: 0.6rem; }
-
-
-
-
-
-  .back-button, .icon-button {
-    width: 2.6rem; height: 2.6rem; display: grid; place-items: center; flex: 0 0 auto;
-    border: var(--border) solid var(--soft-border); border-radius: var(--radius-field);
-    background: color-mix(in oklab, var(--color-base-100) 88%, transparent);
-    color: var(--color-base-content); cursor: pointer;
-    transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
-  }
-  .back-button:hover, .icon-button:hover { border-color: var(--color-primary); background: var(--color-base-200); }
-  .back-button:active, .icon-button:active { transform: scale(0.96); }
-  .back-button :global(svg), .icon-button :global(svg) { width: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-
   .page-shell { width: min(calc(100% - (var(--page-gutter) * 2)), var(--content-max)); margin: 0 auto 3rem; }
   .page-heading { margin-top: 1.25rem; }
-  .page-heading h1 { margin: 0; font-size: var(--type-h1); font-weight: 800; letter-spacing: -0.02em; }
+  .page-heading h1 { margin: 0; }
   .page-heading p { margin: 0.4rem 0 0; color: var(--soft-content); }
 
   .type-grid { margin-top: 1.5rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
@@ -777,8 +735,8 @@
     background: var(--primary-faint); color: var(--color-base-content);
   }
   .type-icon :global(svg) { width: 1.3rem; fill: none; stroke: currentColor; stroke-width: 1.7; }
-  .type-card strong { font-size: var(--type-heading); }
-  .type-caption { color: var(--soft-content); font-size: var(--type-caption); }
+  .type-card strong { font-size: var(--type-card); line-height: 1.3; }
+  .type-caption { color: var(--soft-content); font-size: var(--type-secondary); }
 
   .link-button {
     padding: 0; border: 0; background: transparent; color: var(--color-base-content);
@@ -787,20 +745,20 @@
   .link-button:hover { color: var(--color-primary); }
   .link-button.standalone { margin-top: 1.5rem; display: block; }
 
-  .text-field { display: grid; gap: 0.4rem; margin-top: 1.1rem; color: var(--soft-content); font-size: var(--type-caption); font-weight: 700; }
+  .text-field { display: grid; gap: 0.4rem; margin-top: 1.1rem; color: var(--soft-content); font-size: var(--type-secondary); font-weight: 700; }
   .text-field select, .text-field textarea {
     padding: 0.75rem 0.8rem; border: var(--border) solid var(--soft-border); border-radius: var(--radius-field);
     outline: 0; background: var(--color-base-100); color: var(--color-base-content); resize: vertical;
     transition: border-color 180ms ease, box-shadow 180ms ease; font-family: inherit;
   }
   .text-field select { min-height: 2.9rem; }
-  .text-field select:focus, .text-field textarea:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--primary-faint); }
+
   .text-field.invalid select, .text-field.invalid textarea {
-    border-color: var(--color-error); box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-error) 16%, transparent);
+    border-color: var(--color-error);
   }
   .field-error { color: var(--color-error); font-weight: 700; }
 
-  .field-label { color: var(--soft-content); font-size: var(--type-caption); font-weight: 700; }
+  .field-label { color: var(--soft-content); font-size: var(--type-secondary); font-weight: 700; }
   .field-caption { color: var(--faint-content); font-size: var(--type-caption); }
 
   .attachments { margin-top: 1.1rem; display: grid; gap: 0.6rem; }
@@ -810,7 +768,7 @@
     border-radius: 999px; background: var(--color-base-200); font-size: var(--type-caption);
     color: var(--color-base-content);
   }
-  .attachment-chip button { border: 0; background: transparent; color: var(--soft-content); cursor: pointer; font-size: 1rem; line-height: 1; }
+  .attachment-chip button { border: 0; background: transparent; color: var(--soft-content); cursor: pointer; font-size: var(--type-body); line-height: 1; }
 
   .inline-note { margin-top: 0.75rem; color: var(--soft-content); font-size: var(--type-caption); }
   .inline-note.warning { color: var(--color-error); font-weight: 700; }
@@ -853,8 +811,8 @@
     background: var(--color-success); color: white; margin-bottom: 0.5rem;
   }
   .confirmation-icon :global(svg) { width: 1.7rem; fill: none; stroke: currentColor; stroke-width: 2.4; }
-  .confirmation-card h1 { margin: 0; font-size: var(--type-h1); }
-  .confirmation-card p { margin: 0; color: var(--soft-content); font-size: var(--type-caption); }
+  .confirmation-card h1 { margin: 0; }
+  .confirmation-card p { margin: 0; color: var(--soft-content); }
   .ticket-id { font-size: var(--type-heading); font-weight: 800; }
   .confirmation-actions { margin-top: 1.25rem; width: 100%; display: grid; gap: 0.6rem; }
 
@@ -891,16 +849,13 @@
   }
   .thread-message.from-support { justify-self: end; background: var(--primary-faint); }
   .thread-author { display: block; margin-bottom: 0.25rem; font-weight: 700; font-size: var(--type-caption); }
-  .thread-message p { margin: 0 0 0.35rem; font-size: var(--type-caption); }
+  .thread-message p { margin: 0 0 0.35rem; }
 
   @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
 
-  :global(button:focus-visible), :global(select:focus-visible), :global(textarea:focus-visible) {
-    outline: 3px solid color-mix(in oklab, var(--color-primary) 45%, transparent); outline-offset: 3px;
-  }
+
 
   @media (max-width: 640px) {
-    .app-header { padding: 0 1rem; }
     .page-shell { width: calc(100% - 2rem); }
     .type-grid { grid-template-columns: 1fr; }
     .thread-message { max-width: 100%; }
@@ -912,4 +867,5 @@
 
 
 
+}
 </style>

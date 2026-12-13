@@ -1,6 +1,9 @@
 <script>
-  import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, FileText, ListFilter, Moon, Package, Search, SearchX, Sun, TriangleAlert, Truck, X } from '@lucide/svelte';
-  import { tick } from 'svelte';
+  import DialogFrame from '$lib/components/ui/dialog.svelte';
+  import AppHeader from './src/components/AppHeader.svelte';
+  import { buttonVariants } from '$lib/components/ui/button/index.js';
+  import { ArrowRight, Check, ChevronDown, ChevronRight, FileText, ListFilter, Package, Search, SearchX, TriangleAlert, Truck, X } from '@lucide/svelte';
+  import { tick, onMount } from 'svelte';
 
   /*
    * WHM-11 — История хранения и заказов
@@ -298,7 +301,10 @@
   };
 
   let {
-    orders = demoOrders,
+    live = false, initialOrderId = '', viewKey = '', onLoadPage = null, onLoadDetail = null, onSelectOrder = () => {},
+    financialView = false, onLoadPayments = null, onPaymentReceipt = () => {}, onPaymentRetry = () => {}, onShowOrders = () => {},
+    onOpenProfile = () => {},
+    orders = live ? [] : demoOrders,
     activeOrder = demoActiveOrder,
     initialTheme = 'bumblebee',
     loading = false,
@@ -310,12 +316,20 @@
     onOpenDocument = null,
     onOpenSupport = null,
     onOpenRelatedOrder = null,
-    onRetry = () => {},
+    onRetry = () => { if(live) { if(selectedOrderId) void openOrder({id:selectedOrderId});else void moreHistory(); } },
     onTrack = () => {}
   } = $props();
 
-  let initialized = $state(false);
-  let theme = $state('bumblebee');
+  let initialized = $state(false), pageCursor = $state(null), detailCache = $state({}), requestSequence = 0, historyMounted = $state(false);
+  let paymentFilter = $state('all'), paymentRows = $state([]), nextPaymentPage = $state(null), paymentLoading = $state(false), paymentError = $state('');
+  $effect(() => { if (live && financialView) { const status = paymentFilter; void loadPayments(status); } });
+  async function loadPayments(status = paymentFilter, append = false) {
+    paymentLoading = true; paymentError = '';
+    try { const r = await onLoadPayments({status,page:append?nextPaymentPage:1}); if(status!==paymentFilter)return; paymentRows = append ? [...paymentRows,...r.payments] : r.payments; nextPaymentPage=r.nextPage; }
+    catch { paymentError='Не удалось загрузить платежи. Повторите попытку.'; }
+    finally { paymentLoading=false; }
+  }
+  let theme = $derived(initialTheme);
   let searchQuery = $state('');
   let typeFilter = $state('all');
   let statusFilter = $state('all');
@@ -340,12 +354,30 @@
 
   $effect.pre(() => {
     if (initialized) return;
-    theme = initialTheme;
     initialized = true;
   });
 
-  let isDark = $derived(theme === 'halloween');
-  let selectedOrder = $derived(orders.find((order) => order.id === selectedOrderId) ?? null);
+  onMount(() => {
+    if (live && viewKey) { try { const v=JSON.parse(sessionStorage.getItem(viewKey)||'{}');searchQuery=v.searchQuery||'';typeFilter=v.typeFilter||'all';statusFilter=v.statusFilter||'all';periodFilter=v.periodFilter||'all';methodFilter=v.methodFilter||'all';servicesOnly=Boolean(v.servicesOnly);sortOrder=v.sortOrder||'newest';listScrollY=v.listScrollY||0; } catch {} }
+    historyMounted=true;
+  });
+  $effect(() => {
+    if (!live || !historyMounted || financialView) return;
+    const params={ search:searchQuery,type:typeFilter,status:statusFilter,period:periodFilter,method:methodFilter,services:servicesOnly,sort:sortOrder };
+    if (viewKey) sessionStorage.setItem(viewKey,JSON.stringify({searchQuery,typeFilter,statusFilter,periodFilter,methodFilter,servicesOnly,sortOrder,listScrollY}));
+    const timer=setTimeout(()=>loadPage(params),200);return ()=>clearTimeout(timer);
+  });
+  $effect(() => { if (live && initialOrderId && initialOrderId!==selectedOrderId) void openOrder({id:initialOrderId}); });
+  $effect(() => { if (live && !initialOrderId) selectedOrderId = ''; });
+  async function loadPage(params,append=false) {
+    const sequence=++requestSequence;loading=true;errorMessage='';
+    try { const r=await onLoadPage({...params,cursor:append?pageCursor:null});if(sequence!==requestSequence)return;orders=append?[...new Map([...orders,...r.orders].map(o=>[o.id,o])).values()]:r.orders;pageCursor=r.nextCursor; }
+    catch { if(sequence===requestSequence) errorMessage='Не удалось загрузить историю. Повторите попытку.'; }
+    finally { if(sequence===requestSequence) loading=false; }
+  }
+  function moreHistory() { return loadPage({search:searchQuery,type:typeFilter,status:statusFilter,period:periodFilter,method:methodFilter,services:servicesOnly,sort:sortOrder},true); }
+  let selectedOrder = $derived(detailCache[selectedOrderId] || orders.find((order) => order.id === selectedOrderId) || null);
+  let showingOrder = $derived(!financialView && Boolean(selectedOrderId || initialOrderId));
   let advancedFilterCount = $derived(
     Number(statusFilter !== 'all') +
       Number(periodFilter !== 'all') +
@@ -423,6 +455,7 @@
   }
 
   function itemStatusLabel(item) {
+    if (item.currentStatus === 'archived') return 'Не поступила на склад';
     if (item.currentStatus === 'stored') return 'На хранении';
     if (item.currentStatus === 'returned') return item.returnedAt ? `Возвращено ${item.returnedAt}` : 'Возвращено';
     return 'Заказ отменён';
@@ -438,11 +471,6 @@
       ? expandedCardIds.filter((id) => id !== orderId)
       : [...expandedCardIds, orderId];
     onTrack('history_items_toggled', { orderId, expanded: expandedCardIds.includes(orderId) });
-  }
-
-  function toggleTheme() {
-    theme = isDark ? 'bumblebee' : 'halloween';
-    window.dispatchEvent(new CustomEvent('whm-theme-change', { detail: theme }));
   }
 
   function openFilterSheet() {
@@ -490,6 +518,15 @@
       listScrollY = typeof window !== 'undefined' ? window.scrollY : 0;
     }
     selectedOrderId = order.id;
+    if (live) {
+      // Keep the route and selection in sync before waiting for the network.
+      // Otherwise the route effect can reopen the previous order mid-request.
+      onSelectOrder(order.id);
+      errorMessage='';
+      try { detailCache[order.id]=await onLoadDetail(order.id); }
+      catch { if(selectedOrderId===order.id) errorMessage='Не удалось загрузить заказ. Повторите попытку.';return; }
+      if(selectedOrderId!==order.id) return;
+    }
     detailItemsExpanded = false;
     periodsExpanded = false;
     onTrack('history_order_opened', { orderId: order.id, type: order.type });
@@ -499,18 +536,12 @@
 
   async function closeOrder() {
     selectedOrderId = '';
+    if (live) onSelectOrder('');
     itemPreview = null;
     receiptPreview = null;
     documentPreview = null;
     await tick();
     if (typeof window !== 'undefined') window.scrollTo({ top: listScrollY, behavior: 'instant' });
-  }
-
-  function handleCardKeydown(event, order) {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      openOrder(order);
-    }
   }
 
   function openActiveOrder() {
@@ -532,6 +563,7 @@
   }
 
   function openService(service, order) {
+    if (live && service.material) { const item=order.items.find(i=>i.available); if(item) openItem(item,order);else showToast('Материалы недоступны');return; }
     onTrack('history_service_opened', { orderId: order.id, serviceId: service.id });
     if (service.document && typeof onOpenDocument === 'function') onOpenDocument(service, order);
     else documentPreview = { service, order };
@@ -547,6 +579,7 @@
   }
 
   function openRelated(orderId) {
+    if (live) { void openOrder({id:orderId});return; }
     const localOrder = orders.find((order) => order.id === orderId);
     if (localOrder) {
       openOrder(localOrder);
@@ -581,39 +614,34 @@
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
-  <header class="app-header">
-    <button class="brand" type="button" aria-label="На главный экран" onclick={onBack}>
-      <span class="system-label">Клиентский интерфейс</span>
-    </button>
-
-    <div class="header-actions">
-      <button
-        class="theme-toggle"
-        type="button"
-        aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
-        title={isDark ? 'Светлая тема' : 'Тёмная тема'}
-        onclick={toggleTheme}
-      >
-        {#if isDark}
-          <Sun aria-hidden="true" />
-        {:else}
-          <Moon aria-hidden="true" />
-        {/if}
-      </button>
-      <button class="profile-button" type="button" aria-label="Профиль">АМ</button>
-    </div>
-  </header>
+  <AppHeader {theme} mobileBrand={!financialView && !showingOrder} onBack={financialView ? onBack : showingOrder ? closeOrder : undefined}
+    backLabel={showingOrder ? "Назад к истории" : "Назад"} onProfile={onOpenProfile} />
 
   <main class="history-shell">
-    {#if selectedOrder}
-      <section class="detail-view screen-enter" aria-labelledby="detail-title">
-        <div class="detail-topbar">
-          <button class="back-button" type="button" aria-label="Назад к истории" onclick={closeOrder}>
-            <ChevronLeft aria-hidden="true" />
-          </button>
-          <span>История заказов</span>
+    {#if live && financialView}
+      <section class="list-view screen-enter" aria-labelledby="payments-title">
+        <div class="page-heading"><div><h1 id="payments-title">История платежей</h1><p>Тестовые оплаты и возвраты. Реальных списаний нет.</p></div></div>
+        <button data-slot="button" class="text-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={onShowOrders}>История заказов</button>
+        <div class="payment-filters" aria-label="Фильтр платежей">
+          {#each [['all','Все'],['paid','Оплачено'],['refunded','Возврат'],['pending','Ожидает оплаты'],['failed','Ошибка']] as filter}
+            <button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" aria-pressed={paymentFilter===filter[0]} type="button" onclick={()=>paymentFilter=filter[0]}>{filter[1]}</button>
+          {/each}
         </div>
-
+        {#if paymentError}<p role="alert">{paymentError}</p><button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" onclick={()=>loadPayments()}>Повторить</button>{/if}
+        {#each paymentRows as payment (payment.id)}
+          <article data-slot="card" class="detail-card">
+            <h2>{payment.title}</h2><p>{new Date(payment.date).toLocaleDateString('ru-RU')} · {payment.orderNumber}</p>
+            <div class="finance-line"><span>{({paid:'Оплачено',refunded:'Возврат',pending:'Ожидает оплаты',failed:'Ошибка'})[payment.status]}</span><strong>{formatMoney(payment.amount)}</strong></div>
+            {#if payment.hasReceipt}<button data-slot="button" class="text-button {buttonVariants({ variant: 'link', size: 'inline' })}" onclick={()=>onPaymentReceipt(payment)}>Тестовая квитанция</button>{/if}
+            {#if ['pending','failed'].includes(payment.status)}<button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" onclick={()=>onPaymentRetry(payment)}>Продолжить оплату</button>{/if}
+          </article>
+        {:else}{#if !paymentLoading && !paymentError}<p>Платежей пока нет.</p>{/if}{/each}
+        {#if paymentLoading}<p role="status">Загружаем платежи…</p>{:else if nextPaymentPage}<button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" onclick={()=>loadPayments(paymentFilter,true)}>Загрузить ещё</button>{/if}
+        <p>Квитанции тестовые, не являются фискальными чеками.</p>
+      </section>
+    {:else if selectedOrder}
+      <section class="detail-view screen-enter" aria-labelledby="detail-title">
+        {#if live && !selectedOrder.snapshotAvailable}<p class="inline-note">Для этого раннего тестового заказа снимок не сохранялся. Некоторые сведения восстановлены из текущих данных.</p>{/if}
         <article class="detail-hero">
           <div class="detail-heading">
             <div>
@@ -665,7 +693,7 @@
             </div>
             {#if selectedOrder.type === 'intake'}
               <span class="cycle-label">
-                {selectedOrder.currentCount > 0
+                {selectedOrder.status === 'cancelled' ? 'Вещи не были приняты' : selectedOrder.currentCount > 0
                   ? `На хранении ${selectedOrder.currentCount} из ${selectedOrder.items.length}`
                   : 'Все вещи возвращены'}
               </span>
@@ -679,7 +707,7 @@
                   <Package aria-hidden="true" />
                 </span>
                 <span class="item-main">
-                  <span class="item-title-row"><strong>{item.title}</strong><small>{item.id}</small></span>
+                  <span class="item-title-row"><strong>{item.title}</strong><small>{item.internalID || item.id}</small></span>
                   <span class="item-description">{item.description}</span>
                   <span class:returned={item.currentStatus === 'returned'} class:cancelled={item.currentStatus === 'cancelled'} class="item-status">
                     {itemStatusLabel(item)}
@@ -716,12 +744,12 @@
                   </span>
                   <span class="service-copy">
                     <strong>{service.title}</strong>
-                    <span>{service.status} · {service.date}</span>
+                    <span>{service.status}{service.date ? ` · ${service.date}` : ''}</span>
                     {#if service.insuredValue}<span>Объявленная стоимость {formatMoney(service.insuredValue)}</span>{/if}
                   </span>
                   <span class="service-price">{formatMoney(service.price)}</span>
                   {#if service.material || service.document}
-                    <button class="small-link" type="button" onclick={() => openService(service, selectedOrder)}>
+                    <button data-slot="button" class="small-link {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={() => openService(service, selectedOrder)}>
                       {service.document ? 'Документ' : 'Материалы'}
                     </button>
                   {/if}
@@ -739,14 +767,14 @@
             </div>
           </div>
           <dl class="info-grid">
-            <div><dt>Плановое время</dt><dd>{selectedOrder.plannedAt}</dd></div>
+            <div><dt>Плановое время</dt><dd>{selectedOrder.plannedAt || 'Согласуется с сотрудником'}</dd></div>
             <div><dt>Фактическое время</dt><dd>{selectedOrder.actualAt || 'Передача не состоялась'}</dd></div>
             <div><dt>{selectedOrder.method === 'courier' ? 'Адрес' : 'Место выдачи'}</dt><dd>{selectedOrder.address}</dd></div>
-            <div><dt>Поездки</dt><dd>{selectedOrder.trips}</dd></div>
+            {#if selectedOrder.simulation !== false}<div><dt>Поездки</dt><dd>{selectedOrder.trips}</dd></div>{/if}
           </dl>
         </article>
 
-        <article class="detail-section finance-section">
+        {#if selectedOrder.simulation !== false}<article class="detail-section finance-section">
           <div class="section-heading-row">
             <div>
               <h2>Оплата</h2>
@@ -756,7 +784,7 @@
           <div class="finance-groups">
             {#if selectedOrder.financial.storage > 0}
               <div class="finance-group">
-                <div class="finance-line strong-line"><span>Хранение за период</span><strong>{formatMoney(selectedOrder.financial.storage)}</strong></div>
+                <div class="finance-line strong-line"><span>{live ? 'Тестовая оплата первого месяца хранения' : 'Хранение за период'}</span><strong>{formatMoney(selectedOrder.financial.storage)}</strong></div>
                 {#if selectedOrder.financial.periods?.length}
                   {#each (periodsExpanded ? selectedOrder.financial.periods : []) as period}
                     <div class="finance-line sub-line"><span>{period.label}</span><span>{formatMoney(period.amount)}</span></div>
@@ -788,15 +816,15 @@
           </div>
           <div class="finance-total">
             <span>Итого оплачено</span>
-            <strong>{selectedOrder.financial.paid > 0 ? formatMoney(selectedOrder.financial.paid) : 'Без оплаты'}</strong>
+            <strong>{selectedOrder.financial.paid > 0 ? formatMoney(selectedOrder.financial.paid) : selectedOrder.financial.paymentStatus === 'refunded' ? 'Возвращено полностью' : ['pending','failed'].includes(selectedOrder.financial.paymentStatus) ? 'Не оплачено' : 'Без оплаты'}</strong>
           </div>
-          {#if selectedOrder.financial.receiptAvailable}
-            <button class="secondary-button receipt-button" type="button" onclick={() => openReceipt(selectedOrder)}>
+          {#if selectedOrder.financial.receiptAvailable || selectedOrder.financial.simulationReceipt}
+            <button data-slot="button" class="secondary-button receipt-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={() => openReceipt(selectedOrder)}>
               <FileText aria-hidden="true" />
-              Открыть чек
+              {live ? "Тестовая квитанция" : "Открыть документ оплаты"}
             </button>
           {/if}
-        </article>
+        </article>{/if}
 
         {#if selectedOrder.relatedOrderIds.length > 0 || selectedOrder.sourceOrderId}
           <article class="detail-section">
@@ -808,14 +836,14 @@
             </div>
             <div class="related-list">
               {#each [...new Set([...(selectedOrder.sourceOrderId ? [selectedOrder.sourceOrderId] : []), ...selectedOrder.relatedOrderIds])] as relatedId}
-                {@const related = orders.find((order) => order.id === relatedId)}
+                {@const related = orders.find((order) => order.id === relatedId) || selectedOrder.relatedOrders?.find(o=>o.id===relatedId)}
                 <button class="related-order" type="button" onclick={() => openRelated(relatedId)}>
                   <span class="related-icon" aria-hidden="true">
                     <ArrowRight aria-hidden="true" />
                   </span>
                   <span>
                     <strong>{related?.number ?? 'Связанный заказ'}</strong>
-                    <small>{related ? `${orderTypeLabel(related)} · ${related.items.length} ${pluralUnits(related.items.length)}` : 'Открыть заказ'}</small>
+                    <small>{related ? `${orderTypeLabel(related)} · ${(related.items?.length ?? related.count ?? 0)} ${pluralUnits(related.items?.length ?? related.count ?? 0)}` : 'Открыть заказ'}</small>
                   </span>
                   <ChevronRight class="chevron" aria-hidden="true" />
                 </button>
@@ -825,17 +853,16 @@
         {/if}
 
         <div class="detail-actions">
-          <button class="secondary-button" type="button" onclick={() => openSupport(selectedOrder)}>
+          <button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={() => openSupport(selectedOrder)}>
             Нужна помощь по заказу
           </button>
-          <button class="text-button" type="button" onclick={closeOrder}>Вернуться к истории</button>
+          <button data-slot="button" class="text-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={closeOrder}>Вернуться к истории</button>
         </div>
       </section>
     {:else}
       <section class="list-view screen-enter" aria-labelledby="history-title">
         <div class="page-heading">
           <div>
-            <p class="page-kicker">Ваши заказы</p>
             <h1 id="history-title">История заказов</h1>
             <p>Сдача, хранение, возвраты и оплата в одном месте.</p>
           </div>
@@ -916,7 +943,7 @@
           </div>
         {/if}
 
-        {#if loading}
+        {#if loading && orders.length === 0}
           <div class="skeleton-list" aria-label="Загрузка истории" aria-live="polite">
             {#each [1, 2, 3] as row}
               <div class="skeleton-card">
@@ -928,31 +955,31 @@
             {/each}
           </div>
         {:else if errorMessage}
-          <div class="state-card">
+          <div data-slot="card" class="state-card">
             <span class="state-icon error" aria-hidden="true">
               <TriangleAlert aria-hidden="true" />
             </span>
             <h2>Не удалось загрузить историю</h2>
             <p>{errorMessage}</p>
-            <button class="primary-button" type="button" onclick={onRetry}>Повторить</button>
+            <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={onRetry}>Повторить</button>
           </div>
         {:else if orders.length === 0}
-          <div class="state-card">
+          <div data-slot="card" class="state-card">
             <span class="state-icon" aria-hidden="true">
               <FileText aria-hidden="true" />
             </span>
             <h2>Здесь появятся завершённые заказы</h2>
             <p>После сдачи или возврата вещей вы сможете посмотреть состав, даты и оплату.</p>
-            <button class="primary-button" type="button" onclick={onBack}>На главный экран</button>
+            <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={onBack}>На главный экран</button>
           </div>
         {:else if filteredOrders.length === 0}
-          <div class="state-card compact-state">
+          <div data-slot="card" class="state-card compact-state">
             <span class="state-icon" aria-hidden="true">
               <SearchX aria-hidden="true" />
             </span>
             <h2>Заказы не найдены</h2>
             <p>Измените запрос или сбросьте выбранные фильтры.</p>
-            <button class="secondary-button" type="button" onclick={resetAllFilters}>Сбросить фильтры</button>
+            <button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={resetAllFilters}>Сбросить фильтры</button>
           </div>
         {:else}
           <div class="year-groups">
@@ -967,11 +994,6 @@
                     <div
                       class:cancelled={order.status === 'cancelled'}
                       class="order-card"
-                      role="button"
-                      tabindex="0"
-                      aria-label={`Открыть заказ ${order.number}`}
-                      onclick={() => openOrder(order)}
-                      onkeydown={(event) => handleCardKeydown(event, order)}
                     >
                       <div class="order-card-head">
                         <div>
@@ -979,11 +1001,11 @@
                             <Package aria-hidden="true" />
                             {orderTypeLabel(order)}
                           </span>
-                          <h3>{order.number}</h3>
+                          <h3><button type="button" class="open-order-card" aria-label={'Открыть заказ ' + order.number} onclick={() => openOrder(order)}>{order.number}</button></h3>
                           <p>{dateLabel(order)}</p>
                         </div>
                         <span class:cancelled={order.status === 'cancelled'} class="status-pill small">
-                          <X aria-hidden="true" />
+                          {#if order.status === 'completed'}<Check aria-hidden="true" />{:else}<X aria-hidden="true" />{/if}
                           {order.status === 'completed' ? 'Завершён' : 'Отменён'}
                         </span>
                       </div>
@@ -1000,9 +1022,9 @@
                         {#each cardItems(order) as item}
                           <div class="card-item-line">
                             <span class="mini-placeholder" aria-hidden="true"></span>
-                            <span><strong>{item.title}</strong><small>{item.id}</small></span>
+                            <span><strong>{item.title}</strong><small>{item.internalID || item.id}</small></span>
                             <span class:returned={item.currentStatus === 'returned'} class:cancelled={item.currentStatus === 'cancelled'} class="mini-status">
-                              {item.currentStatus === 'stored' ? 'Хранится' : item.currentStatus === 'returned' ? 'Возвращено' : 'Отменено'}
+                              {item.currentStatus === 'stored' ? 'Хранится' : item.currentStatus === 'returned' ? 'Возвращено' : item.currentStatus === 'archived' ? 'Не поступила' : 'Отменено'}
                             </span>
                           </div>
                         {/each}
@@ -1020,7 +1042,7 @@
                             <span>Хранение <strong>{formatMoney(order.financial.storage)}</strong></span>
                             <span>Разово <strong>{formatMoney(order.financial.paid - order.financial.storage)}</strong></span>
                           {:else}
-                            <span>{order.type === 'return' ? 'Возврат' : 'Оплачено'} <strong>{order.financial.paid > 0 ? formatMoney(order.financial.paid) : 'Без оплаты'}</strong></span>
+                            <span>{order.type === 'return' ? 'Возврат' : 'Оплачено'} <strong>{order.financial.paid > 0 ? formatMoney(order.financial.paid) : order.financial.paymentStatus === 'refunded' ? 'Возвращено полностью' : ['pending','failed'].includes(order.financial.paymentStatus) ? 'Не оплачено' : 'Без оплаты'}</strong></span>
                           {/if}
                         </div>
                         {#if order.services.length > 0}
@@ -1044,15 +1066,17 @@
         {/if}
       </section>
     {/if}
+    {#if live && pageCursor && !selectedOrderId}<button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" type="button" disabled={loading} onclick={moreHistory}>Загрузить ещё</button>{/if}
   </main>
 
   {#if filterSheetOpen}
-    <div class="modal-backdrop" role="presentation" onclick={(event) => event.target === event.currentTarget && (filterSheetOpen = false)}>
-      <div class="filter-sheet" role="dialog" aria-modal="true" aria-labelledby="filter-title">
+    <DialogFrame onDismiss={() => (filterSheetOpen = false)}>
+      {#snippet children(dialogProps)}
+        <div {...dialogProps} class="filter-sheet" role="dialog" aria-modal="true" aria-labelledby="filter-title">
         <div class="sheet-handle" aria-hidden="true"></div>
         <div class="modal-head">
           <div><h2 id="filter-title">Фильтры</h2><p>Уточните историю заказов</p></div>
-          <button class="icon-button" type="button" aria-label="Закрыть" onclick={() => (filterSheetOpen = false)}>
+          <button data-slot="button" class="icon-button {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Закрыть" onclick={() => (filterSheetOpen = false)}>
             <X aria-hidden="true" />
           </button>
         </div>
@@ -1091,19 +1115,21 @@
         </label>
 
         <div class="sheet-actions">
-          <button class="secondary-button" type="button" onclick={resetAdvancedFilters}>Сбросить</button>
-          <button class="primary-button" type="button" onclick={applyFilters}>Показать заказы</button>
+          <button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={resetAdvancedFilters}>Сбросить</button>
+          <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={applyFilters}>Показать заказы</button>
         </div>
       </div>
-    </div>
+      {/snippet}
+    </DialogFrame>
   {/if}
 
   {#if itemPreview}
-    <div class="modal-backdrop centered" role="presentation" onclick={(event) => event.target === event.currentTarget && (itemPreview = null)}>
-      <div class="preview-modal" role="dialog" aria-modal="true" aria-labelledby="item-preview-title">
+    <DialogFrame onDismiss={() => (itemPreview = null)}>
+      {#snippet children(dialogProps)}
+        <div {...dialogProps} class="preview-modal" role="dialog" aria-modal="true" aria-labelledby="item-preview-title">
         <div class="modal-head">
           <div><h2 id="item-preview-title">{itemPreview.item.title}</h2><p>{itemPreview.item.id}</p></div>
-          <button class="icon-button" type="button" aria-label="Закрыть" onclick={() => (itemPreview = null)}>
+          <button data-slot="button" class="icon-button {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Закрыть" onclick={() => (itemPreview = null)}>
             <X aria-hidden="true" />
           </button>
         </div>
@@ -1123,19 +1149,21 @@
         </dl>
         <div class="info-banner">
           <TriangleAlert aria-hidden="true" />
-          <p>{itemPreview.item.archived ? 'Карточка доступна только для просмотра. Данные сохранены на момент возврата.' : 'Это актуальная карточка вещи на хранении.'}</p>
+          <p>{itemPreview.item.currentStatus === 'archived' ? 'Вещь не поступила на склад. Карточка сохранена в истории.' : itemPreview.item.archived ? 'Карточка доступна только для просмотра. Данные сохранены на момент возврата.' : 'Это актуальная карточка вещи на хранении.'}</p>
         </div>
-        <button class="primary-button full" type="button" onclick={() => (itemPreview = null)}>Понятно</button>
+        <button data-slot="button" class="primary-button full {buttonVariants()}" type="button" onclick={() => (itemPreview = null)}>Понятно</button>
       </div>
-    </div>
+      {/snippet}
+    </DialogFrame>
   {/if}
 
   {#if receiptPreview}
-    <div class="modal-backdrop centered" role="presentation" onclick={(event) => event.target === event.currentTarget && (receiptPreview = null)}>
-      <div class="preview-modal receipt-modal" role="dialog" aria-modal="true" aria-labelledby="receipt-title">
+    <DialogFrame onDismiss={() => (receiptPreview = null)}>
+      {#snippet children(dialogProps)}
+        <div {...dialogProps} class="preview-modal receipt-modal" role="dialog" aria-modal="true" aria-labelledby="receipt-title">
         <div class="modal-head">
           <div><h2 id="receipt-title">Чек по заказу</h2><p>{receiptPreview.number}</p></div>
-          <button class="icon-button" type="button" aria-label="Закрыть" onclick={() => (receiptPreview = null)}><X aria-hidden="true" /></button>
+          <button data-slot="button" class="icon-button {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Закрыть" onclick={() => (receiptPreview = null)}><X aria-hidden="true" /></button>
         </div>
         <div class="receipt-paper">
           <div class="receipt-brand"><strong>Демо-чек клиентского сервиса</strong></div>
@@ -1146,17 +1174,19 @@
           {#if receiptPreview.financial.refund > 0}<div><span>Возвращено</span><strong>{formatMoney(receiptPreview.financial.refund)}</strong></div>{/if}
           <small>Фискальный документ будет открыт через интеграцию приложения.</small>
         </div>
-        <button class="primary-button full" type="button" onclick={() => showToast('Чек подготовлен к скачиванию')}>Скачать PDF</button>
+        <button data-slot="button" class="primary-button full {buttonVariants()}" type="button" onclick={() => showToast('Чек подготовлен к скачиванию')}>Скачать PDF</button>
       </div>
-    </div>
+      {/snippet}
+    </DialogFrame>
   {/if}
 
   {#if documentPreview}
-    <div class="modal-backdrop centered" role="presentation" onclick={(event) => event.target === event.currentTarget && (documentPreview = null)}>
-      <div class="preview-modal" role="dialog" aria-modal="true" aria-labelledby="document-title">
+    <DialogFrame onDismiss={() => (documentPreview = null)}>
+      {#snippet children(dialogProps)}
+        <div {...dialogProps} class="preview-modal" role="dialog" aria-modal="true" aria-labelledby="document-title">
         <div class="modal-head">
           <div><h2 id="document-title">{documentPreview.service.title}</h2><p>{documentPreview.order.number}</p></div>
-          <button class="icon-button" type="button" aria-label="Закрыть" onclick={() => (documentPreview = null)}><X aria-hidden="true" /></button>
+          <button data-slot="button" class="icon-button {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Закрыть" onclick={() => (documentPreview = null)}><X aria-hidden="true" /></button>
         </div>
         <div class="document-placeholder" aria-hidden="true">
           <FileText aria-hidden="true" />
@@ -1166,9 +1196,10 @@
             ? `Страховой документ на сумму ${formatMoney(documentPreview.service.insuredValue)}`
             : 'Материалы услуги доступны в карточках связанных единиц хранения.'}
         </p>
-        <button class="primary-button full" type="button" onclick={() => (documentPreview = null)}>Закрыть</button>
+        <button data-slot="button" class="primary-button full {buttonVariants()}" type="button" onclick={() => (documentPreview = null)}>Закрыть</button>
       </div>
-    </div>
+      {/snippet}
+    </DialogFrame>
   {/if}
 
   {#if toastMessage}
@@ -1180,6 +1211,7 @@
 </div>
 
 <style>
+@layer screens {
   :global(*) { box-sizing: border-box; }
   :global(html) { min-width: 320px; background: var(--color-base-100, white); }
   :global(body) { margin: 0; font-family: 'Open Sans', sans-serif; }
@@ -1188,13 +1220,8 @@
 
   .whm-app {
     --page-gutter: clamp(1rem, 3vw, 2.5rem);
-    --header-height: 5.25rem;
     --content-max: 72rem;
     --reading-max: 61rem;
-    --type-h1: clamp(2.25rem, 4.2vw, 4.1rem);
-    --type-heading: clamp(1.25rem, 2vw, 1.7rem);
-    --type-body: 1rem;
-    --type-caption: 0.75rem;
     --soft-border: color-mix(in oklab, var(--color-base-content) 12%, transparent);
     --muted-border: color-mix(in oklab, var(--color-base-content) 7%, transparent);
     --soft-content: color-mix(in oklab, var(--color-base-content) 62%, transparent);
@@ -1213,86 +1240,25 @@
     transition: background-color 200ms ease, color 200ms ease;
   }
 
-  .whm-app[data-theme='bumblebee'] {
-    color-scheme: light;
-    --color-base-100: oklch(100% 0 0);
-    --color-base-200: oklch(97% 0 0);
-    --color-base-300: oklch(92% 0 0);
-    --color-base-content: oklch(20% 0 0);
-    --color-primary: oklch(85% 0.199 91.936);
-    --color-primary-content: oklch(42% 0.095 57.708);
-    --color-secondary: oklch(75% 0.183 55.934);
-    --color-secondary-content: oklch(40% 0.123 38.172);
-    --color-success: oklch(76% 0.177 163.223);
-    --color-success-content: oklch(37% 0.077 168.94);
-    --color-warning: oklch(82% 0.189 84.429);
-    --color-error: oklch(70% 0.191 22.216);
-    --color-error-content: oklch(39% 0.141 25.723);
-    --radius-selector: 1rem;
-    --radius-field: 0.5rem;
-    --radius-box: 1rem;
-    --border: 1px;
-  }
 
-  .whm-app[data-theme='halloween'] {
-    color-scheme: dark;
-    --color-base-100: oklch(21% 0.006 56.043);
-    --color-base-200: oklch(14% 0.004 49.25);
-    --color-base-300: oklch(0% 0 0);
-    --color-base-content: oklch(84.955% 0 0);
-    --color-primary: oklch(76% 0.188 70.08);
-    --color-primary-content: oklch(19.693% 0.004 196.779);
-    --color-secondary: oklch(45.98% 0.248 305.03);
-    --color-secondary-content: oklch(89.196% 0.049 305.03);
-    --color-success: oklch(62.705% 0.169 149.213);
-    --color-success-content: oklch(12.541% 0.033 149.213);
-    --color-warning: oklch(66.584% 0.157 58.318);
-    --color-error: oklch(65.72% 0.199 27.33);
-    --color-error-content: oklch(13.144% 0.039 27.33);
-    --radius-selector: 1rem;
-    --radius-field: 0.5rem;
-    --radius-box: 1rem;
-    --border: 1px;
-  }
 
   h1, h2, h3, p { margin: 0; }
   button, input, select { color: inherit; }
-  button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid color-mix(in oklab, var(--color-primary) 62%, transparent); outline-offset: 2px; }
+
   :global(svg) { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
   .ambient { position: fixed; z-index: -1; border-radius: 999px; pointer-events: none; opacity: 0.62; }
   .ambient-one { top: -17rem; right: -13rem; width: 38rem; height: 38rem; background: radial-gradient(circle, var(--primary-soft), transparent 68%); }
   .ambient-two { bottom: -21rem; left: -17rem; width: 44rem; height: 44rem; background: radial-gradient(circle, color-mix(in oklab, var(--color-secondary) 11%, transparent), transparent 67%); }
 
-  .app-header {
-    position: relative;
-    z-index: 20;
-    width: min(100%, var(--content-max));
-    height: var(--header-height);
-    margin: 0 auto;
-    padding: 0 var(--page-gutter);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .brand, .header-actions, .detail-topbar, .order-card-head, .section-heading-row, .type-badge,
+  .order-card-head, .section-heading-row, .type-badge,
   .status-pill, .method-row, .filter-bar, .type-filters, .search-field, .sort-field, .modal-head,
   .sheet-actions, .receipt-brand, .preview-badge, .finance-expand, .show-more-inline, .expand-button {
     display: flex;
     align-items: center;
   }
 
-  .brand { gap: 0.7rem; padding: 0; border: 0; background: transparent; cursor: pointer; }
-
-
-
-
-
-
-  .header-actions { gap: 0.65rem; }
-
-  .theme-toggle, .profile-button, .back-button, .icon-button {
+  .icon-button {
     width: 2.75rem;
     height: 2.75rem;
     display: grid;
@@ -1305,19 +1271,19 @@
     cursor: pointer;
     transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
   }
-  .theme-toggle:hover, .profile-button:hover, .back-button:hover, .icon-button:hover { border-color: var(--color-primary); background: var(--color-base-200); }
-  .theme-toggle:active, .profile-button:active, .back-button:active, .icon-button:active { transform: scale(0.96); }
-  .theme-toggle :global(svg), .back-button :global(svg), .icon-button :global(svg) { width: 1.2rem; height: 1.2rem; }
-  .profile-button { border-radius: 999px; background: var(--primary-soft); border-color: transparent; font-size: 0.72rem; font-weight: 800; }
+  .icon-button:hover { border-color: var(--color-primary); background: var(--color-base-200); }
+  .icon-button:active { transform: scale(0.96); }
+  .icon-button :global(svg) { width: 1.2rem; height: 1.2rem; }
 
-  .history-shell { width: min(calc(100% - (var(--page-gutter) * 2)), var(--content-max)); min-height: calc(100dvh - var(--header-height)); margin: 0 auto; padding-bottom: 4rem; }
+  .history-shell { width: min(calc(100% - (var(--page-gutter) * 2)), var(--content-max)); min-height: calc(100dvh - var(--layout-header-height)); margin: 0 auto; padding-bottom: 4rem; }
   .list-view, .detail-view { width: min(100%, var(--reading-max)); margin: 0 auto; }
+  .detail-view { padding-block-start: clamp(1.25rem, 3vw, 2rem); }
   .screen-enter { animation: screen-enter 260ms cubic-bezier(.2,.8,.2,1); }
   @keyframes screen-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
   .page-heading { display: flex; align-items: end; justify-content: space-between; gap: 1.5rem; padding: clamp(1.5rem, 4vw, 3.2rem) 0 2rem; }
-  .page-kicker, .order-kicker { color: var(--soft-content); font-size: var(--type-caption); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
-  .page-heading h1, .detail-heading h1 { margin-top: 0.2rem; font-size: var(--type-h1); line-height: 1.04; letter-spacing: -0.055em; }
+  .order-kicker { color: var(--soft-content); font-size: var(--type-caption); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+  .page-heading h1, .detail-heading h1 { margin-top: 0.2rem; }
   .page-heading > div > p:last-child { margin-top: 0.85rem; color: var(--soft-content); max-width: 35rem; }
   .order-count { width: 5.5rem; height: 5.5rem; border-radius: 999px; display: grid; place-items: center; align-content: center; flex: 0 0 auto; background: var(--color-primary); color: #171717; transform: rotate(4deg); }
   .order-count strong { font-size: 1.45rem; line-height: 1; }
@@ -1329,14 +1295,14 @@
   .active-pulse::after { content: ''; position: absolute; inset: -0.35rem; border: 1px solid var(--color-success); border-radius: inherit; animation: pulse 1.8s ease-out infinite; }
   @keyframes pulse { 0% { opacity: .75; transform: scale(.6); } 80%, 100% { opacity: 0; transform: scale(1.55); } }
   .active-copy { display: grid; min-width: 0; }
-  .active-copy strong { font-size: 0.95rem; }
-  .active-copy span, .active-time { color: var(--soft-content); font-size: 0.82rem; }
+  .active-copy strong { font-size: var(--type-body); }
+  .active-copy span, .active-time { color: var(--soft-content); font-size: var(--type-caption); }
   .active-time { white-space: nowrap; }
   :global(.chevron) { width: 1.1rem; height: 1.1rem; flex: 0 0 auto; }
 
   .search-and-sort { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; margin-top: 1.25rem; }
   .search-field { min-height: 3.5rem; padding: 0 0.95rem; gap: 0.65rem; border: var(--border) solid var(--soft-border); border-radius: var(--radius-field); background: color-mix(in oklab, var(--color-base-100) 92%, transparent); }
-  .search-field:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--primary-faint); }
+
   .search-field > :global(svg) { width: 1.25rem; height: 1.25rem; color: var(--faint-content); }
   .search-field input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; }
   .search-field input::placeholder { color: var(--faint-content); }
@@ -1353,54 +1319,56 @@
   .filter-button { min-height: 3.25rem; padding: 0.45rem 0.9rem; display: inline-flex; align-items: center; gap: 0.5rem; border: var(--border) solid var(--soft-border); border-radius: var(--radius-field); background: transparent; cursor: pointer; font-weight: 700; }
   .filter-button.active { border-color: var(--color-primary); background: var(--primary-faint); }
   .filter-button > :global(svg) { width: 1.1rem; height: 1.1rem; }
-  .filter-button > span { min-width: 1.35rem; height: 1.35rem; display: grid; place-items: center; border-radius: 999px; background: var(--color-primary); color: #171717; font-size: 0.72rem; }
+  .filter-button > span { min-width: 1.35rem; height: 1.35rem; display: grid; place-items: center; border-radius: 999px; background: var(--color-primary); color: #171717; font-size: var(--type-meta); }
   .active-filter-chips { display: flex; gap: 0.45rem; align-items: center; overflow-x: auto; padding: 0.7rem 0 0.15rem; scrollbar-width: none; }
   .active-filter-chips::-webkit-scrollbar { display: none; }
-  .active-filter-chips span { padding: 0.35rem 0.65rem; border-radius: 999px; background: var(--primary-faint); white-space: nowrap; font-size: 0.8rem; }
+  .active-filter-chips span { padding: 0.35rem 0.65rem; border-radius: 999px; background: var(--primary-faint); white-space: nowrap; font-size: var(--type-caption); }
   .active-filter-chips button { border: 0; background: transparent; color: var(--soft-content); white-space: nowrap; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2rem; }
 
   .year-groups { margin-top: 2rem; display: grid; gap: 2.25rem; }
   .year-heading { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.8rem; }
-  .year-heading h2 { font-size: var(--type-heading); letter-spacing: -0.03em; }
-  .year-heading span { min-width: 1.6rem; height: 1.6rem; display: grid; place-items: center; border-radius: 999px; background: var(--color-base-200); color: var(--soft-content); font-size: 0.75rem; }
+  .year-heading span { min-width: 1.6rem; height: 1.6rem; display: grid; place-items: center; border-radius: 999px; background: var(--color-base-200); color: var(--soft-content); font-size: var(--type-meta); }
   .order-list { display: grid; gap: 0.9rem; }
   .order-card { position: relative; padding: clamp(1rem, 2.2vw, 1.45rem); border: var(--border) solid var(--soft-border); border-radius: var(--radius-box); background: color-mix(in oklab, var(--color-base-100) 94%, transparent); cursor: pointer; transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }
   .order-card:hover { transform: translateY(-2px); border-color: color-mix(in oklab, var(--color-primary) 60%, var(--soft-border)); box-shadow: 0 16px 42px color-mix(in oklab, var(--color-base-content) 8%, transparent); }
   .order-card.cancelled { background: color-mix(in oklab, var(--color-base-200) 75%, transparent); }
+  .open-order-card { padding: 0; border: 0; font: inherit; letter-spacing: inherit; color: inherit; background: transparent; }
+  .open-order-card::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-box); }
+  .show-more-inline { position: relative; z-index: 1; }
   .order-card-head { justify-content: space-between; align-items: flex-start; gap: 1rem; }
-  .order-card-head h3 { margin-top: 0.42rem; font-size: 1.38rem; letter-spacing: -0.035em; }
-  .order-card-head p { margin-top: 0.16rem; color: var(--soft-content); font-size: 0.86rem; }
-  .type-badge { width: max-content; gap: 0.38rem; padding: 0.3rem 0.58rem; border-radius: 999px; background: color-mix(in oklab, var(--color-secondary) 15%, var(--color-base-100)); font-size: 0.76rem; font-weight: 800; }
+  .order-card-head h3 { margin-top: 0.42rem; }
+  .order-card-head p { margin-top: 0.16rem; color: var(--soft-content); font-size: var(--type-secondary); }
+  .type-badge { width: max-content; gap: 0.38rem; padding: 0.3rem 0.58rem; border-radius: 999px; background: color-mix(in oklab, var(--color-secondary) 15%, var(--color-base-100)); font-size: var(--type-caption); font-weight: 800; }
   .type-badge.intake { background: var(--primary-faint); }
   .type-badge :global(svg) { width: 0.95rem; height: 0.95rem; }
-  .status-pill { width: max-content; gap: 0.38rem; padding: 0.42rem 0.65rem; border-radius: 999px; background: color-mix(in oklab, var(--color-success) 20%, var(--color-base-100)); color: color-mix(in oklab, var(--color-success-content) 82%, var(--color-base-content)); font-size: 0.78rem; font-weight: 800; }
-  .status-pill.cancelled { background: color-mix(in oklab, var(--color-error) 14%, var(--color-base-100)); color: color-mix(in oklab, var(--color-error) 72%, var(--color-base-content)); }
+  .status-pill { width: max-content; gap: 0.38rem; padding: 0.42rem 0.65rem; border-radius: 999px; background: color-mix(in oklab, var(--color-success) 20%, var(--color-base-100)); color: var(--ui-success); font-size: var(--type-caption); font-weight: 800; }
+  .status-pill.cancelled { background: color-mix(in oklab, var(--color-error) 14%, var(--color-base-100)); color: var(--ui-danger); }
   .status-pill :global(svg) { width: 0.95rem; height: 0.95rem; stroke-width: 2.2; }
   .status-pill.small { flex: 0 0 auto; }
 
   .cycle-summary { margin-top: 1rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; padding: 0.75rem; border-radius: 0.75rem; background: var(--primary-faint); }
-  .cycle-summary span { color: var(--soft-content); font-size: 0.78rem; text-align: center; }
-  .cycle-summary strong { display: block; color: var(--color-base-content); font-size: 1.05rem; }
+  .cycle-summary span { color: var(--soft-content); font-size: var(--type-caption); text-align: center; }
+  .cycle-summary strong { display: block; color: var(--color-base-content); font-size: var(--type-card); }
   .card-items { margin-top: 1rem; display: grid; border-top: var(--border) solid var(--muted-border); }
   .card-item-line { min-height: 3rem; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.65rem; border-bottom: var(--border) solid var(--muted-border); }
   .mini-placeholder { width: 1.8rem; height: 1.8rem; border-radius: 0.35rem; background: linear-gradient(135deg, var(--color-base-200), var(--color-base-300)); }
   .card-item-line > span:nth-child(2) { min-width: 0; display: flex; align-items: baseline; gap: 0.45rem; }
-  .card-item-line strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.86rem; }
-  .card-item-line small { color: var(--faint-content); font-size: 0.72rem; }
-  .mini-status { padding: 0.25rem 0.5rem; border-radius: 999px; background: color-mix(in oklab, var(--color-success) 14%, transparent); color: var(--soft-content); font-size: 0.7rem; white-space: nowrap; }
+  .card-item-line strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-secondary); }
+  .card-item-line small { color: var(--faint-content); font-size: var(--type-meta); }
+  .mini-status { padding: 0.25rem 0.5rem; border-radius: 999px; background: color-mix(in oklab, var(--color-success) 14%, transparent); color: var(--soft-content); font-size: var(--type-meta); white-space: nowrap; }
   .mini-status.returned { background: var(--color-base-200); }
   .mini-status.cancelled { background: color-mix(in oklab, var(--color-error) 12%, transparent); }
-  .show-more-inline { width: max-content; gap: 0.35rem; margin-top: 0.65rem; padding: 0.3rem 0; border: 0; background: transparent; cursor: pointer; font-size: 0.82rem; font-weight: 700; }
+  .show-more-inline { width: max-content; gap: 0.35rem; margin-top: 0.65rem; padding: 0.3rem 0; border: 0; background: transparent; cursor: pointer; font-size: var(--type-caption); font-weight: 700; }
   .show-more-inline :global(svg), .expand-button :global(svg), .finance-expand :global(svg) { width: 1rem; height: 1rem; transition: transform 180ms ease; }
   :global(svg.rotated) { transform: rotate(180deg); }
 
   .card-footer { margin-top: 1rem; display: grid; gap: 0.75rem; }
   .payment-summary { display: flex; flex-wrap: wrap; gap: 0.5rem 1.15rem; }
-  .payment-summary span { color: var(--soft-content); font-size: 0.82rem; }
+  .payment-summary span { color: var(--soft-content); font-size: var(--type-caption); }
   .payment-summary strong { margin-left: 0.25rem; color: var(--color-base-content); }
   .service-tags { display: flex; gap: 0.38rem; overflow: hidden; }
-  .service-tags span { padding: 0.28rem 0.52rem; border-radius: 999px; background: var(--color-base-200); color: var(--soft-content); font-size: 0.7rem; white-space: nowrap; }
-  .method-row { gap: 0.45rem; color: var(--soft-content); font-size: 0.82rem; }
+  .service-tags span { padding: 0.28rem 0.52rem; border-radius: 999px; background: var(--color-base-200); color: var(--soft-content); font-size: var(--type-meta); white-space: nowrap; }
+  .method-row { gap: 0.45rem; color: var(--soft-content); font-size: var(--type-caption); }
   .method-row > :global(svg:first-child) { width: 1.1rem; height: 1.1rem; }
   .method-row :global(.chevron) { margin-left: auto; color: var(--color-base-content); }
 
@@ -1417,28 +1385,25 @@
   .state-icon { width: 4rem; height: 4rem; display: grid; place-items: center; border-radius: 999px; background: var(--primary-soft); }
   .state-icon.error { background: color-mix(in oklab, var(--color-error) 16%, var(--color-base-100)); }
   .state-icon :global(svg) { width: 1.8rem; height: 1.8rem; }
-  .state-card h2 { margin-top: 1rem; font-size: var(--type-heading); }
+  .state-card h2 { margin-top: 1rem; }
   .state-card p { margin-top: 0.55rem; max-width: 31rem; color: var(--soft-content); }
   .state-card button { margin-top: 1.2rem; }
 
-  .detail-topbar { gap: 0.75rem; padding: 1.2rem 0; color: var(--soft-content); font-size: 0.85rem; }
   .detail-hero, .detail-section { border: var(--border) solid var(--soft-border); border-radius: var(--radius-box); background: color-mix(in oklab, var(--color-base-100) 94%, transparent); }
   .detail-hero { padding: clamp(1.2rem, 3vw, 2rem); }
   .detail-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
-  .detail-heading h1 { font-size: clamp(2rem, 4vw, 3.3rem); }
   .hero-facts { margin-top: 1.5rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
   .hero-facts > div { min-width: 0; padding: 0.85rem; border-radius: 0.75rem; background: var(--color-base-200); }
   .hero-facts span, .info-grid dt, .preview-grid dt { display: block; color: var(--faint-content); font-size: var(--type-caption); }
-  .hero-facts strong { display: block; margin-top: 0.3rem; font-size: 0.85rem; }
+  .hero-facts strong { display: block; margin-top: 0.3rem; font-size: var(--type-secondary); }
   .warning-banner, .info-banner { margin-top: 1rem; padding: 0.85rem 1rem; display: flex; align-items: flex-start; gap: 0.65rem; border-radius: 0.75rem; background: color-mix(in oklab, var(--color-warning) 18%, var(--color-base-100)); }
   .warning-banner :global(svg), .info-banner :global(svg) { width: 1.2rem; height: 1.2rem; flex: 0 0 auto; margin-top: 0.1rem; }
-  .warning-banner p, .info-banner p { font-size: 0.85rem; }
+  .warning-banner p, .info-banner p { font-size: var(--type-secondary); }
 
   .detail-section { margin-top: 0.9rem; padding: clamp(1.1rem, 3vw, 1.65rem); }
   .section-heading-row { justify-content: space-between; align-items: flex-start; gap: 1rem; }
-  .section-heading-row h2 { font-size: var(--type-heading); letter-spacing: -0.035em; }
-  .section-heading-row p { margin-top: 0.22rem; color: var(--soft-content); font-size: 0.83rem; }
-  .cycle-label { padding: 0.38rem 0.62rem; border-radius: 999px; background: var(--primary-faint); font-size: 0.75rem; white-space: nowrap; }
+  .section-heading-row p { margin-top: 0.22rem; color: var(--soft-content); font-size: var(--type-caption); }
+  .cycle-label { padding: 0.38rem 0.62rem; border-radius: 999px; background: var(--primary-faint); font-size: var(--type-meta); white-space: nowrap; }
 
   .timeline { list-style: none; margin: 1.25rem 0 0; padding: 0; }
   .timeline li { position: relative; min-height: 3.6rem; display: grid; grid-template-columns: auto 1fr; gap: 0.8rem; }
@@ -1446,8 +1411,8 @@
   .timeline-dot { position: relative; z-index: 1; width: 1.5rem; height: 1.5rem; display: grid; place-items: center; border-radius: 999px; background: var(--color-success); color: var(--color-success-content); }
   .timeline-dot :global(svg) { width: 0.85rem; height: 0.85rem; stroke-width: 2.4; }
   .timeline li div { display: grid; align-content: start; }
-  .timeline li strong { font-size: 0.88rem; }
-  .timeline li span:last-child { color: var(--soft-content); font-size: 0.75rem; }
+  .timeline li strong { font-size: var(--type-secondary); }
+  .timeline li span:last-child { color: var(--soft-content); font-size: var(--type-meta); }
 
   .detail-items { margin-top: 1.1rem; display: grid; border-top: var(--border) solid var(--muted-border); }
   .detail-item { width: 100%; min-height: 5rem; padding: 0.75rem 0; display: grid; grid-template-columns: auto 1fr auto; gap: 0.85rem; align-items: center; border: 0; border-bottom: var(--border) solid var(--muted-border); background: transparent; text-align: left; cursor: pointer; }
@@ -1458,8 +1423,8 @@
   .item-title-row { display: flex; align-items: baseline; gap: 0.55rem; }
   .item-title-row strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .item-title-row small { color: var(--faint-content); }
-  .item-description { color: var(--soft-content); font-size: 0.82rem; }
-  .item-status { width: max-content; margin-top: 0.25rem; color: color-mix(in oklab, var(--color-success) 70%, var(--color-base-content)); font-size: 0.72rem; }
+  .item-description { color: var(--soft-content); font-size: var(--type-caption); }
+  .item-status { width: max-content; margin-top: 0.25rem; color: color-mix(in oklab, var(--color-success) 70%, var(--color-base-content)); font-size: var(--type-meta); }
   .item-status.returned { color: var(--soft-content); }
   .item-status.cancelled { color: var(--color-error); }
   .expand-button { gap: 0.35rem; margin-top: 0.8rem; padding: 0.45rem 0; border: 0; background: transparent; cursor: pointer; font-weight: 700; }
@@ -1470,24 +1435,24 @@
   .service-icon { width: 2.45rem; height: 2.45rem; display: grid; place-items: center; border-radius: 0.6rem; background: var(--primary-faint); }
   .service-icon :global(svg) { width: 1.2rem; height: 1.2rem; }
   .service-copy { min-width: 0; display: grid; }
-  .service-copy strong { font-size: 0.88rem; }
-  .service-copy span { color: var(--soft-content); font-size: 0.72rem; }
-  .service-price { font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
-  .small-link { padding: 0.35rem 0; border: 0; background: transparent; cursor: pointer; font-size: 0.75rem; font-weight: 700; text-decoration: underline; text-underline-offset: 0.2rem; }
+  .service-copy strong { font-size: var(--type-secondary); }
+  .service-copy span { color: var(--soft-content); font-size: var(--type-meta); }
+  .service-price { font-size: var(--type-caption); font-weight: 700; white-space: nowrap; }
+  .small-link { padding: 0.35rem 0; border: 0; background: transparent; cursor: pointer; font-size: var(--type-meta); font-weight: 700; text-decoration: underline; text-underline-offset: 0.2rem; }
 
   .info-grid, .preview-grid { margin: 1.1rem 0 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.65rem; }
   .info-grid > div, .preview-grid > div { padding: 0.8rem; border-radius: 0.7rem; background: var(--color-base-200); }
-  .info-grid dd, .preview-grid dd { margin: 0.3rem 0 0; font-size: 0.85rem; font-weight: 700; }
+  .info-grid dd, .preview-grid dd { margin: 0.3rem 0 0; font-size: var(--type-secondary); font-weight: 700; }
 
   .finance-groups { margin-top: 1.1rem; display: grid; gap: 0.65rem; }
   .finance-group { padding: 0.85rem; border-radius: 0.75rem; background: var(--color-base-200); }
-  .finance-line { min-height: 2rem; display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-size: 0.84rem; }
+  .finance-line { min-height: 2rem; display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-size: var(--type-caption); }
   .finance-line span:last-child { white-space: nowrap; }
   .strong-line { font-weight: 700; }
-  .sub-line { padding-left: 0.75rem; color: var(--soft-content); font-size: 0.75rem; }
+  .sub-line { padding-left: 0.75rem; color: var(--soft-content); font-size: var(--type-meta); }
   .discount-line { color: color-mix(in oklab, var(--color-success) 75%, var(--color-base-content)); }
   .refund-line { color: color-mix(in oklab, var(--color-error) 75%, var(--color-base-content)); }
-  .finance-expand { gap: 0.35rem; padding: 0.35rem 0 0; border: 0; background: transparent; cursor: pointer; color: var(--soft-content); font-size: 0.75rem; }
+  .finance-expand { gap: 0.35rem; padding: 0.35rem 0 0; border: 0; background: transparent; cursor: pointer; color: var(--soft-content); font-size: var(--type-meta); }
   .finance-total { margin-top: 0.85rem; padding-top: 0.85rem; display: flex; justify-content: space-between; align-items: baseline; border-top: var(--border) solid var(--soft-border); }
   .finance-total span { font-weight: 700; }
   .finance-total strong { font-size: 1.4rem; }
@@ -1512,8 +1477,7 @@
   .primary-button:active, .secondary-button:active, .text-button:active { transform: scale(0.985); }
   .primary-button.full { width: 100%; }
 
-  .modal-backdrop { position: fixed; z-index: 80; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 1rem; background: color-mix(in oklab, black 48%, transparent); backdrop-filter: blur(8px); }
-  .modal-backdrop.centered { align-items: center; }
+
   .filter-sheet, .preview-modal { width: min(100%, 38rem); max-height: calc(100dvh - 2rem); overflow-y: auto; border: var(--border) solid var(--soft-border); background: var(--color-base-100); box-shadow: 0 28px 80px rgba(0,0,0,.28); }
   .filter-sheet { padding: 0 1.25rem 1.25rem; border-radius: 1.25rem 1.25rem var(--radius-box) var(--radius-box); animation: sheet-in 240ms cubic-bezier(.2,.8,.2,1); }
   @keyframes sheet-in { from { transform: translateY(2rem); opacity: 0; } }
@@ -1521,10 +1485,9 @@
   @keyframes modal-in { from { transform: scale(.97); opacity: 0; } }
   .sheet-handle { width: 3rem; height: 0.25rem; margin: 0.55rem auto 0.75rem; border-radius: 999px; background: var(--color-base-300); }
   .modal-head { justify-content: space-between; gap: 1rem; }
-  .modal-head h2 { font-size: var(--type-heading); }
-  .modal-head p { color: var(--soft-content); font-size: 0.8rem; }
+  .modal-head p { color: var(--soft-content); font-size: var(--type-caption); }
   .filter-section { margin-top: 1.2rem; }
-  .filter-label { display: block; margin-bottom: 0.55rem; font-size: 0.82rem; font-weight: 800; }
+  .filter-label { display: block; margin-bottom: 0.55rem; font-size: var(--type-caption); font-weight: 800; }
   .choice-grid { display: grid; gap: 0.45rem; }
   .choice-grid.three { grid-template-columns: repeat(3, 1fr); }
   .choice-grid button { min-height: 3rem; padding: 0.55rem; border: var(--border) solid var(--soft-border); border-radius: var(--radius-field); background: var(--color-base-100); cursor: pointer; }
@@ -1537,12 +1500,13 @@
   .toggle-control::after { content: ''; position: absolute; top: 0.2rem; left: 0.2rem; width: 1.15rem; height: 1.15rem; border-radius: 999px; background: white; box-shadow: 0 2px 6px rgba(0,0,0,.2); transition: transform 180ms ease; }
   .toggle-row input:checked + .toggle-control { background: var(--color-primary); }
   .toggle-row input:checked + .toggle-control::after { transform: translateX(1.25rem); }
+  .toggle-row input:focus-visible + .toggle-control { outline: 2px solid var(--ui-ring); outline-offset: 3px; }
   .sheet-actions { gap: 0.6rem; margin-top: 1.25rem; }
   .sheet-actions > * { flex: 1; }
 
   .large-placeholder { height: 13rem; margin-top: 1rem; display: grid; place-items: center; border-radius: 0.85rem; background: linear-gradient(135deg, var(--color-base-200), var(--color-base-300)); color: var(--faint-content); }
   .large-placeholder :global(svg) { width: 4rem; height: 4rem; }
-  .preview-badge { width: max-content; margin-top: 0.9rem; padding: 0.35rem 0.6rem; border-radius: 999px; background: color-mix(in oklab, var(--color-success) 18%, var(--color-base-100)); font-size: 0.75rem; font-weight: 800; }
+  .preview-badge { width: max-content; margin-top: 0.9rem; padding: 0.35rem 0.6rem; border-radius: 999px; background: color-mix(in oklab, var(--color-success) 18%, var(--color-base-100)); font-size: var(--type-meta); font-weight: 800; }
   .preview-badge.archived { background: var(--color-base-200); color: var(--soft-content); }
   .preview-description { margin-top: 0.75rem; color: var(--soft-content); }
   .preview-grid { margin-bottom: 1rem; }
@@ -1551,20 +1515,18 @@
 
   .receipt-paper { margin: 1rem auto; padding: 1.2rem; display: grid; gap: 0.65rem; border: var(--border) solid var(--soft-border); border-radius: 0.3rem; background: color-mix(in oklab, var(--color-base-100) 95%, white); color: var(--color-base-content); box-shadow: 0 12px 30px color-mix(in oklab, black 10%, transparent); }
   .receipt-brand { gap: 0.5rem; }
-  .receipt-paper > p { color: var(--soft-content); font-size: 0.75rem; }
-  .receipt-paper > div:not(.receipt-brand) { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.82rem; }
-  .receipt-paper .receipt-total { padding-top: 0.7rem; border-top: 1px dashed var(--soft-border); font-size: 1rem; }
+  .receipt-paper > p { color: var(--soft-content); font-size: var(--type-meta); }
+  .receipt-paper > div:not(.receipt-brand) { display: flex; justify-content: space-between; gap: 1rem; font-size: var(--type-caption); }
+  .receipt-paper .receipt-total { padding-top: 0.7rem; border-top: 1px dashed var(--soft-border); font-size: var(--type-body); }
   .receipt-paper small { padding-top: 0.7rem; border-top: 1px dashed var(--soft-border); color: var(--soft-content); }
 
-  .toast { position: fixed; z-index: 120; left: 50%; bottom: 1.25rem; transform: translateX(-50%); width: max-content; max-width: calc(100% - 2rem); min-height: 3.2rem; padding: 0.7rem 1rem; display: flex; align-items: center; gap: 0.6rem; border: var(--border) solid var(--soft-border); border-radius: 999px; background: var(--color-base-content); color: var(--color-base-100); box-shadow: 0 16px 44px rgba(0,0,0,.28); font-size: 0.85rem; animation: toast-in 220ms ease; }
+  .toast { position: fixed; z-index: 120; left: 50%; bottom: 1.25rem; transform: translateX(-50%); width: max-content; max-width: calc(100% - 2rem); min-height: 3.2rem; padding: 0.7rem 1rem; display: flex; align-items: center; gap: 0.6rem; border: var(--border) solid var(--soft-border); border-radius: 999px; background: var(--color-base-content); color: var(--color-base-100); box-shadow: 0 16px 44px rgba(0,0,0,.28); font-size: var(--type-secondary); animation: toast-in 220ms ease; }
   .toast :global(svg) { width: 1.1rem; height: 1.1rem; stroke-width: 2.3; }
   @keyframes toast-in { from { transform: translate(-50%, .6rem); opacity: 0; } }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
   @media (max-width: 720px) {
-    .whm-app { --header-height: 4.5rem; --type-h1: clamp(2rem, 11vw, 3rem); }
     .history-shell { width: 100%; padding: 0 1rem 6rem; }
-    .app-header { padding: 0 1rem; }
     .page-heading { align-items: flex-start; padding: 1.2rem 0 1.4rem; }
     .order-count { width: 4.2rem; height: 4.2rem; }
     .active-order-banner { grid-template-columns: auto 1fr auto; }
@@ -1572,11 +1534,11 @@
     .search-and-sort { grid-template-columns: 1fr; }
     .sort-field { min-width: 0; }
     .filter-bar { align-items: stretch; }
-    .type-filters { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); }
-    .type-filters button { min-width: 0; padding-inline: 0.45rem; }
+    .type-filters { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .type-filters button { min-width: 0; padding-inline: 0.2rem; font-size: var(--type-secondary); white-space: nowrap; }
     .filter-button { flex: 0 0 auto; padding-inline: 0.75rem; }
     .filter-button { font-size: 0; gap: 0.35rem; }
-    .filter-button :global(svg), .filter-button span { font-size: 0.72rem; }
+    .filter-button :global(svg), .filter-button span { font-size: var(--type-meta); }
     .order-card { padding: 1rem; }
     .order-card-head { align-items: flex-start; }
     .status-pill.small { padding: 0.4rem; font-size: 0; }
@@ -1586,7 +1548,6 @@
     .mini-status { grid-column: 2; width: max-content; margin-top: -0.25rem; }
     .payment-summary { display: grid; gap: 0.2rem; }
     .service-tags { overflow-x: auto; scrollbar-width: none; }
-    .detail-topbar { padding-top: 0.75rem; }
     .detail-heading { display: grid; }
     .detail-heading .status-pill { justify-self: start; }
     .hero-facts { grid-template-columns: 1fr; }
@@ -1596,30 +1557,33 @@
     .service-row .small-link { grid-column: 2 / 4; justify-self: start; margin-top: -0.65rem; }
     .info-grid, .preview-grid { grid-template-columns: 1fr; }
     .choice-grid.three { grid-template-columns: 1fr; }
-    .modal-backdrop { padding: 0; }
-    .modal-backdrop.centered { padding: 0.75rem; }
+
+
     .filter-sheet { width: 100%; border-radius: 1.25rem 1.25rem 0 0; border-bottom: 0; }
     .preview-modal { max-height: calc(100dvh - 1.5rem); }
   }
 
   @media (max-width: 420px) {
     .page-heading { gap: 0.7rem; }
-    .page-heading > div > p:last-child { font-size: 0.85rem; }
+    .page-heading > div > p:last-child { font-size: var(--type-secondary); }
     .order-count { width: 3.7rem; height: 3.7rem; }
-    .order-count strong { font-size: 1.15rem; }
-    .order-count span { font-size: 0.65rem; }
+    .order-count strong { font-size: var(--type-card); }
+    .order-count span { font-size: var(--type-meta); }
     .active-copy span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 14rem; }
-    .type-badge { font-size: 0.68rem; }
-    .order-card-head h3 { font-size: 1.2rem; }
+    .type-badge { font-size: var(--type-meta); }
     .item-image { width: 2.8rem; height: 2.8rem; }
     .item-title-row { display: grid; gap: 0; }
     .sheet-actions { display: grid; }
   }
 
+  .payment-filters { display:flex; flex-wrap:wrap; gap:8px; margin:20px 0; }
+  .payment-filters button { min-width:0; }
+  .payment-filters button[aria-pressed="true"] { background:var(--primary);color:#171717; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   }
 
 
 
+}
 </style>

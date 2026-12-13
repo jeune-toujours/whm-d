@@ -1,0 +1,170 @@
+.whm-work { max-width: 1120px; padding: 24px 0 64px; }
+.whm-problems { min-width: 0; overflow-wrap: anywhere; }
+.whm-problems fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+.whm-problems label, .whm-problems select, .whm-problems input { max-width: 100%; }
+.whm-problems button, .problem-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.problem-action { padding: 12px; border: 1px solid var(--theme-elevation-300); border-radius: 8px; }
+.whm-work h1 { margin: 0 0 16px; }
+.whm-work button { border: 1px solid var(--theme-elevation-300); background: var(--theme-elevation-100); color: var(--theme-text); padding: 12px 18px; border-radius: 8px; cursor: pointer; margin: 8px 8px 8px 0; }
+.whm-work button:disabled { opacity: .5; cursor: not-allowed; }
+.whm-order { box-shadow: 0 1px 3px rgb(0 0 0 / 6%); background-color: var(--theme-elevation-0); min-width: 0; overflow-wrap: anywhere; margin: 24px 0; border: 1px solid var(--theme-elevation-200); border-radius: 12px; padding: 24px; }
+.whm-operation { padding: 20px; margin: 20px 0; background: var(--theme-elevation-50); border-radius: 12px; }
+.whm-work label { display: grid; gap: 8px; margin: 16px 0; max-width: 640px; }
+.whm-work input, .whm-work textarea, .whm-work select { background: var(--theme-elevation-0); color: var(--theme-text); border: 1px solid var(--theme-elevation-300); padding: 12px; border-radius: 8px; font: inherit; min-width: 0; }
+.whm-work textarea { min-height: 90px; }
+.whm-close-reason { white-space: pre-wrap; overflow-wrap: anywhere; }
+.whm-support-form { display: grid; max-width: 640px; min-width: 0; }
+.whm-support-form label { margin-bottom: 8px; }
+.whm-support-form button { justify-self: start; max-width: 100%; }
+.whm-work canvas { background: white; border: 1px solid var(--theme-elevation-400); width: 100%; touch-action: none; }
+.whm-work .whm-checkbox { display: flex; align-items: center; }
+.whm-error { background: var(--theme-error-100); padding: 16px; }
+.whm-empty { padding: 40px 0; }
+.whm-barcode-field { max-width: 640px; margin: 16px 0; }
+.whm-work .whm-barcode-field label { margin: 0 0 8px; }
+.whm-barcode-input { display: flex; align-items: stretch; gap: 8px; }
+.whm-barcode-input input { width: 100%; flex: 1; }
+.whm-work .whm-camera-button { display: grid; place-items: center; flex: 0 0 48px; padding: 0; margin: 0; min-height: 48px; }
+.whm-barcode-result { margin: 8px 0 0; overflow-wrap: anywhere; font-size: .9em; }
+.whm-scanner { box-sizing: border-box; width: min(560px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; border: 1px solid var(--theme-elevation-300); border-radius: 8px; padding: 20px; background: var(--theme-elevation-0); color: var(--theme-text); }
+.whm-scanner::backdrop { background: rgb(0 0 0 / 65%); }
+.whm-scanner-heading { display: flex; gap: 12px; justify-content: space-between; align-items: center; }
+.whm-scanner h2 { margin: 0; font-size: 1.25rem; }
+.whm-scanner button { border: 1px solid var(--theme-elevation-300); border-radius: 8px; background: var(--theme-elevation-100); color: var(--theme-text); cursor: pointer; padding: 12px 16px; font: inherit; }
+.whm-scanner .whm-scanner-close { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; padding: 0; }
+.whm-scanner-preview { position: relative; background: #111; border-radius: 12px; overflow: hidden; aspect-ratio: 4 / 3; }
+.whm-scanner video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.whm-scanner-target { position: absolute; inset: 25% 8%; border: 2px solid white; border-radius: 8px; pointer-events: none; }
+.whm-scanner-error { padding: 12px; background: var(--theme-error-100); }
+.whm-scanner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.whm-inventory { min-width: 0; overflow-wrap: anywhere; }
+.inventory-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.inventory-toolbar h1 { flex: 1 1 240px; margin: 0; }
+.inventory-toolbar button, .whm-inventory button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.inventory-toolbar label { margin-right: auto; }
+.inventory-back { display: inline-flex; align-items: center; gap: 8px; margin: 16px 0; }
+.inventory-filters { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; }
+.inventory-filters label { max-width: 100%; }
+.inventory-catalog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.inventory-cell-option { border: 1px solid var(--theme-elevation-200); border-radius: 8px; padding: 12px; }
+.inventory-cell-option .whm-checkbox { margin: 0 0 8px; align-items: flex-start; }
+.inventory-selection { padding: 16px 0; }
+.inventory-selection ul, .inventory-discrepancies { padding-left: 20px; }
+.inventory-note { padding: 12px; background: var(--theme-elevation-100); border-radius: 8px; }
+.inventory-comment { white-space: pre-wrap; padding: 16px; border-left: 3px solid var(--theme-elevation-400); }
+.inventory-matched { display: flex; gap: 8px; align-items: center; }
+.whm-inventory fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
+.whm-inventory .inventory-item-choice {
+  display: flex; flex-wrap: wrap; column-gap: 16px;
+  padding: 4px 12px; margin: 12px 0;
+  border: 1px solid var(--theme-elevation-300); border-radius: 8px;
+}
+.inventory-item-choice legend { padding-inline: 4px; font-weight: 600; }
+.inventory-item-choice .whm-checkbox { min-height: 44px; margin: 0; }
+.whm-inventory .inventory-confirm { min-height: 44px; font-weight: 650; }
+.whm-inventory progress { width: 100%; accent-color: var(--whm-honey); }
+.whm-inventory details { margin-top: 16px; }
+@media (max-width: 700px) { .inventory-filters, .inventory-catalog { grid-template-columns: minmax(0, 1fr); } .whm-inventory .whm-order { padding: 16px; } .whm-inventory .whm-operation { padding: 12px; } }
+
+.whm-work, .whm-navigation, .whm-scanner {
+  --whm-honey: oklch(85% .199 91.936);
+  --whm-ring: #946900;
+}
+[data-theme="dark"] :is(.whm-work, .whm-navigation, .whm-scanner) {
+  --whm-honey: oklch(76% .188 70.08);
+  --whm-ring: #ffbc59;
+}
+.whm-navigation { display: grid; gap: 2px; padding-block: 20px; }
+.whm-navigation strong { margin: 0 0 8px; font-size: .85rem; }
+.whm-navigation a { display: flex; align-items: center; gap: 10px; padding: 9px; color: var(--theme-text); border-radius: 8px; text-decoration: none; }
+.whm-navigation a:hover, .whm-navigation a[aria-current="page"] { background: var(--theme-elevation-100); }
+.whm-navigation a[aria-current="page"] { box-shadow: inset 3px 0 var(--whm-honey); font-weight: 600; }
+.whm-work h1 { letter-spacing: -.035em; text-wrap: balance; }
+.whm-work h2 { letter-spacing: -.02em; }
+.whm-work [data-slot="button"], .whm-scanner [data-slot="button"] {
+  min-height: 40px; font: inherit; font-weight: 600; touch-action: manipulation;
+  background-color: var(--theme-elevation-0); box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+}
+.whm-work [data-slot="button"]:hover:enabled, .whm-scanner [data-slot="button"]:hover:enabled {
+  background-color: var(--theme-elevation-100);
+}
+.whm-work [data-variant="default"], .whm-work [data-variant="default"]:hover:enabled {
+  background-color: var(--whm-honey); color: #252016; border-color: transparent;
+}
+.whm-work :focus-visible, .whm-scanner :focus-visible, .whm-navigation a:focus-visible {
+  outline: 2px solid var(--whm-ring); outline-offset: 2px;
+}
+.whm-work :is(input, textarea, select):focus {
+  outline: 2px solid var(--whm-ring); outline-offset: 2px; box-shadow: none;
+}
+.whm-work .whm-empty { padding: 24px; background: var(--theme-elevation-50); border: 1px dashed var(--theme-elevation-250); border-radius: 12px; }
+.whm-scanner { overscroll-behavior: contain; }
+.whm-wordmark { display: inline-flex; align-items: center; gap: .6em; color: var(--theme-text); font-weight: 750; letter-spacing: -.04em; font-size: 1.65rem; }
+.whm-brand-mark { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: oklch(85% .199 91.936); color: #252016; }
+.step-nav__home .whm-brand-mark { width: 16px; height: 16px; border-radius: 4px; }
+.step-nav__home .whm-brand-mark svg { width: 13px; height: 13px; }
+[data-theme="dark"] .whm-brand-mark { background: oklch(76% .188 70.08); }
+
+.whm-work {
+  width: 100%; max-width: 72rem; min-width: 0; margin-inline: auto;
+  padding-block: clamp(1.25rem, 3vw, 2.25rem) 3rem; overflow-wrap: anywhere;
+}
+.whm-work h1 { font-size: clamp(1.65rem, 3.2vw, 2.2rem); line-height: 1.18; }
+.whm-work > p { max-width: 68ch; margin: .75rem 0; }
+.whm-work .inventory-toolbar { margin-bottom: 1rem; justify-content: space-between; }
+.whm-work .inventory-toolbar > h1 { margin: 0; }
+.whm-work .inventory-toolbar > :is(button, a) { margin: 0; }
+.whm-work .whm-toolbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.whm-work .whm-toolbar-actions button, .whm-work .whm-operation-secondary button { margin: 0; }
+.whm-work .problem-action { min-height: 40px; padding: 8px 14px; text-decoration: none; font-weight: 600; background: var(--theme-elevation-0); }
+.whm-work .problem-action:hover { background: var(--theme-elevation-100); }
+.whm-work .whm-filters {
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: end; gap: 1rem;
+  margin-block: 1rem; padding: 1rem; border: 1px solid var(--theme-elevation-250);
+  border-radius: 12px; background: var(--theme-elevation-50);
+}
+.whm-work .whm-filters label { margin: 0; max-width: none; }
+.whm-work .whm-count { font-variant-numeric: tabular-nums; }
+.whm-work .whm-order { margin-block: 1rem; padding: clamp(1rem, 2vw, 1.5rem); }
+.whm-work .whm-operation { margin-block: 1rem 0; border: 1px solid var(--theme-elevation-200); }
+.whm-work .whm-operation h3 { margin-top: 0; }
+.whm-work .whm-operation-secondary { border-top: 1px solid var(--theme-elevation-200); padding-top: .75rem; margin-top: .75rem; }
+.whm-work :is(button, a, input, textarea, select), .whm-scanner button { touch-action: manipulation; }
+.whm-work :is(input, textarea, select) { max-width: 100%; }
+.whm-archive-dialog {
+  width: min(32rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto;
+  padding: 1.25rem; overscroll-behavior: contain; border-radius: 12px;
+  border: 1px solid var(--theme-elevation-300); background: var(--theme-elevation-0); color: var(--theme-text);
+}
+.whm-archive-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.whm-archive-dialog h2 { margin-top: 0; }
+.whm-archive-dialog textarea { width: 100%; }
+.whm-archive-targets { max-height: 10rem; overflow: auto; padding-inline-start: 1.35rem; }
+.whm-queue-views { margin-bottom: .9rem; }
+.whm-queue-views [aria-pressed="true"] {
+  color: var(--theme-text); border-color: var(--whm-ring); background: var(--theme-elevation-100);
+}
+.whm-queue-tools { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: .8rem; margin-bottom: .85rem; }
+.whm-queue-tools label { flex: 1 1 16rem; min-width: 0; max-width: 26rem; margin: 0; }
+.whm-table-scroll {
+  overflow: auto; max-width: 100%; border: 1px solid var(--theme-elevation-250);
+  border-radius: 12px; background: var(--theme-elevation-0);
+}
+.whm-queue-table { width: 100%; min-width: 43rem; border-collapse: collapse; text-align: start; }
+.whm-queue-table th, .whm-queue-table td {
+  padding: .65rem .85rem; border-bottom: 1px solid var(--theme-elevation-200); vertical-align: middle;
+}
+.whm-queue-table thead { background: var(--theme-elevation-100); }
+.whm-queue-table th { text-align: start; font-weight: 650; }
+.whm-queue-table small { display: block; margin-top: .15rem; font-weight: 400; }
+.whm-queue-table tbody tr:last-child > * { border-bottom: 0; }
+.whm-queue-table tr[data-selected] { background: color-mix(in oklab, var(--whm-honey) 14%, var(--theme-elevation-0)); }
+.whm-queue-table input[type="checkbox"] { width: 1.1rem; height: 1.1rem; accent-color: var(--whm-ring); }
+.whm-work .whm-queue-table button { margin: 0; }
+.whm-queue-detail { scroll-margin-top: 1rem; }
+.whm-queue-detail h2 { margin: 0; }
+.whm-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 42rem) {
+  .whm-work .whm-filters { grid-template-columns: minmax(0, 1fr); }
+  .whm-work .inventory-toolbar h1 { flex-basis: 100%; }
+}

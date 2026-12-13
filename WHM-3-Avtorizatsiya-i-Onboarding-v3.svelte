@@ -1,5 +1,10 @@
 <script>
-  import { ChevronLeft, Mic, Monitor, Moon, Sun, Truck, Warehouse } from '@lucide/svelte';
+  import Input from '$lib/components/ui/input.svelte';
+  import AppHeader from './src/components/AppHeader.svelte';
+  import Brand from '$lib/components/Brand.svelte';
+  import ProductImage from './src/components/ProductImage.svelte';
+  import { buttonVariants } from '$lib/components/ui/button/index.js';
+  import { Mic } from '@lucide/svelte';
   /*
    * WHM-3 — Авторизация и Онбординг
    *
@@ -14,7 +19,6 @@
    * - onVerifyOtp(code, phone, mode)  -> { ok, message? }
    * - onSaveProfile(data)             -> { ok, message? }
    * - onBiometricAuth()               -> { ok, message? }
-   * - onOpenTerms() / onOpenPrivacy()
    * - onComplete()                    -> WHM-4
    */
 
@@ -22,17 +26,17 @@
     {
       title: 'Мы заберём ваши вещи',
       description: 'Команда приедет, упакует и маркирует — вам ничего не нужно делать.',
-      glyph: 'courier'
+      image: 'onboarding-pickup'
     },
     {
       title: 'Храним в безопасности',
       description: 'Адресное хранение на охраняемом складе. Каждая вещь — с QR-кодом и фото.',
-      glyph: 'warehouse'
+      image: 'onboarding-safe-storage'
     },
     {
       title: 'Возврат в 1 клик',
       description: 'Выберите нужные коробки в приложении — доставим на следующий день.',
-      glyph: 'delivery'
+      image: 'onboarding-return'
     }
   ];
 
@@ -71,18 +75,18 @@
 
   let {
     initialTheme = 'bumblebee',
+    otpLength = 4,
+    simulation = false,
+    accountAvailable = true,
     onCheckSession = defaultCheckSession,
     onRequestOtp = defaultRequestOtp,
     onVerifyOtp = defaultVerifyOtp,
     onSaveProfile = defaultSaveProfile,
     onBiometricAuth = defaultBiometricAuth,
-    onOpenTerms = () => {},
-    onOpenPrivacy = () => {},
     onComplete = () => {}
   } = $props();
 
-  let theme = $state('bumblebee');
-  let initialized = $state(false);
+  let theme = $derived(initialTheme);
   let screen = $state('splash');
   let mode = $state('register');
 
@@ -92,7 +96,8 @@
   let requestingOtp = $state(false);
   let alreadyRegisteredNotice = $state(false);
 
-  let otpDigits = $state(['', '', '', '']);
+  let otpDigits = $state(Array(otpLength).fill(''));
+  let simulationCode = $state('');
   let otpError = $state('');
   let otpAttempts = $state(0);
   let otpLockedUntil = $state(0);
@@ -114,9 +119,6 @@
   let biometricError = $state('');
 
   $effect.pre(() => {
-    if (initialized) return;
-    theme = initialTheme;
-    initialized = true;
   });
 
   $effect(() => {
@@ -137,11 +139,6 @@
     } catch (error) {
       screen = 'welcome';
     }
-  }
-
-  function toggleTheme() {
-    theme = isDark ? 'bumblebee' : 'halloween';
-    window.dispatchEvent(new CustomEvent('whm-theme-change', { detail: theme }));
   }
 
   function formatPhoneDigits(value) {
@@ -195,6 +192,7 @@
         return;
       }
       resetOtpStep();
+      simulationCode = result?.simulationCode || '';
       screen = 'otp';
     } catch (error) {
       phoneError = 'Нет соединения. Попробуйте ещё раз.';
@@ -204,7 +202,7 @@
   }
 
   function resetOtpStep() {
-    otpDigits = ['', '', '', ''];
+    otpDigits = Array(otpLength).fill('');
     otpError = '';
     otpAttempts = 0;
     otpLockedUntil = 0;
@@ -232,19 +230,16 @@
   }
 
   function handleOtpInput(index, event) {
-    const digit = event.currentTarget.value.replace(/\D/g, '').slice(-1);
+    const field = event.currentTarget;
+    const digits = field.value.replace(/\D/g, '').slice(0, otpDigits.length - index);
     const next = [...otpDigits];
-    next[index] = digit;
+    next[index] = '';
+    Array.from(digits).forEach((digit, offset) => { next[index + offset] = digit; });
+    field.value = next[index];
     otpDigits = next;
     otpError = '';
-
-    if (digit && index < otpDigits.length - 1) {
-      const nextInput = document.getElementById(`otp-cell-${index + 1}`);
-      nextInput?.focus();
-    }
-    if (next.every((value) => value.length === 1)) {
-      verifyOtp();
-    }
+    if (digits) document.getElementById('otp-cell-' + Math.min(index + digits.length, next.length - 1))?.focus();
+    if (next.every(Boolean)) void verifyOtp();
   }
 
   function handleOtpKeydown(index, event) {
@@ -279,7 +274,7 @@
         return;
       }
       stopResendCountdown();
-      if (mode === 'register') {
+      if (result?.newUser ?? (mode === 'register')) {
         screen = 'profile';
       } else {
         onComplete();
@@ -302,6 +297,7 @@
         return;
       }
       startResendCountdown();
+      simulationCode = result?.simulationCode || '';
     } catch (error) {
       otpError = 'Нет соединения. Попробуйте ещё раз.';
     } finally {
@@ -379,78 +375,64 @@
   <meta name="description" content="Авторизация и онбординг клиента" />
 </svelte:head>
 
-<div class="whm-app" data-theme={theme}>
+<div class="whm-app auth-page" data-theme={theme}>
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
-  {#if screen !== 'splash'}
-    <button
-      class="theme-toggle"
-      type="button"
-      aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
-      onclick={toggleTheme}
-    >
-      {#if isDark}
-        <Sun aria-hidden="true" />
-      {:else}
-        <Moon aria-hidden="true" />
-      {/if}
-    </button>
-  {/if}
+  <AppHeader {theme} homeHref="" onBack={screen === 'phone' ? () => (screen = 'welcome') : screen === 'otp' ? changePhoneNumber : undefined} />
 
   <main class="page-shell">
     {#if screen === 'splash'}
       <div class="splash">
-        <strong class="system-label">Клиентский интерфейс</strong>
+        <Brand full dark={isDark} />
         <span class="tagline">Хранение вещей — просто и удобно</span>
         <span class="splash-spinner" aria-hidden="true"></span>
       </div>
 
     {:else if screen === 'welcome'}
       <div class="welcome">
-        <div class="hero-glyph" aria-hidden="true">
-          <Warehouse aria-hidden="true" />
+        <div class="welcome-cover">
+          <Brand full dark={isDark} />
         </div>
         <h1>Хранение личных вещей — просто и удобно</h1>
-        <div class="welcome-actions">
-          <button class="primary-button" type="button" onclick={startRegister}>Начать хранение</button>
-          <button class="link-button standalone" type="button" onclick={startLogin}>Войти</button>
-        </div>
-        <p class="legal-links">
-          <button class="link-button" type="button" onclick={onOpenPrivacy}>Политика конфиденциальности</button>
-          ·
-          <button class="link-button" type="button" onclick={onOpenTerms}>Условия использования</button>
-        </p>
+        {#if accountAvailable}
+          <div class="welcome-actions">
+            <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={startRegister}>Начать хранение</button>
+            <button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={startLogin}>Войти</button>
+          </div>
+        {:else}
+          <p>Личный кабинет и приём заявок скоро откроются.</p>
+        {/if}
       </div>
 
     {:else if screen === 'phone'}
-      <button class="back-button" type="button" aria-label="Назад" onclick={() => (screen = 'welcome')}>
-        <ChevronLeft aria-hidden="true" />
-      </button>
       <div class="page-heading">
         <h1>Введите ваш номер телефона</h1>
         <p>Мы отправим вам SMS с кодом подтверждения.</p>
       </div>
 
       <label class="text-field" class:invalid={missingPhone}>
-        <span>Номер телефона</span>
+        <span id="signin-phone-label">Номер телефона</span>
         <span class="phone-field">
-          <span class="country-code">+7</span>
+          <span id="signin-country-code" class="country-code">+7</span>
           <input
             type="tel"
             inputmode="numeric"
-            placeholder="999 123 45 67"
+            aria-labelledby="signin-phone-label"
+            aria-describedby={missingPhone ? 'signin-country-code signin-phone-error' : 'signin-country-code'}
+            aria-invalid={missingPhone || undefined}
+            name="phone" autocomplete="tel-national" placeholder="999 123 45 67"
             value={formattedPhone}
             oninput={handlePhoneInput}
           />
         </span>
-        {#if missingPhone}<small class="field-error">Введите корректный номер телефона.</small>{/if}
+        {#if missingPhone}<small id="signin-phone-error" class="field-error">Введите корректный номер телефона.</small>{/if}
       </label>
 
       {#if alreadyRegisteredNotice}
         <div class="inline-note warning">
           <p>Этот номер уже используется.</p>
-          <button class="link-button" type="button" onclick={startLogin}>Войти</button>
+          <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={startLogin}>Войти</button>
         </div>
       {/if}
       {#if phoneError}
@@ -458,22 +440,20 @@
       {/if}
 
       <div class="form-actions">
-        <button class="primary-button" type="button" disabled={requestingOtp} onclick={submitPhone}>
+        <button data-slot="button" class="primary-button {buttonVariants()}" type="button" disabled={requestingOtp} onclick={submitPhone}>
           {requestingOtp ? 'Отправляем…' : 'Получить код'}
         </button>
       </div>
 
       {#if mode === 'register'}
-        <button class="link-button standalone center" type="button" onclick={startLogin}>Уже есть аккаунт? Войти</button>
+        <button data-slot="button" class="link-button standalone center {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={startLogin}>Уже есть аккаунт? Войти</button>
       {/if}
 
     {:else if screen === 'otp'}
-      <button class="back-button" type="button" aria-label="Назад" onclick={changePhoneNumber}>
-        <ChevronLeft aria-hidden="true" />
-      </button>
       <div class="page-heading">
         <h1>Введите код из SMS</h1>
         <p>Код отправлен на +7 {formattedPhone}</p>
+        {#if simulationCode}<p data-testid="simulation-otp">Тестовое SMS: <strong>{simulationCode}</strong></p>{/if}
       </div>
 
       <div class="otp-row" class:locked={isOtpLocked}>
@@ -481,9 +461,13 @@
           <input
             id={`otp-cell-${index}`}
             class="otp-cell"
+            aria-label={`Цифра ${index + 1} из ${otpDigits.length}`}
             type="tel"
             inputmode="numeric"
-            maxlength="1"
+            name={'otp-' + (index + 1)}
+            autocomplete={index === 0 ? 'one-time-code' : 'off'}
+            maxlength={otpDigits.length - index}
+            onfocus={(event) => event.currentTarget.select()}
             value={digit}
             disabled={isOtpLocked || otpBusy}
             oninput={(event) => handleOtpInput(index, event)}
@@ -499,13 +483,13 @@
       {/if}
 
       <div class="otp-actions">
-        <button class="link-button" type="button" disabled={resendCooldown > 0 || otpBusy || isOtpLocked} onclick={resendOtp}>
+        <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" disabled={resendCooldown > 0 || otpBusy || isOtpLocked} onclick={resendOtp}>
           {resendCooldown > 0 ? `Выслать код повторно через 0:${String(resendCooldown).padStart(2, '0')}` : 'Выслать код повторно'}
         </button>
         {#if showCallOption}
           <span class="field-caption">Не получили код? Позвоним с кодом на ваш номер.</span>
         {/if}
-        <button class="link-button standalone" type="button" onclick={changePhoneNumber}>Изменить номер</button>
+        <button data-slot="button" class="link-button standalone {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={changePhoneNumber}>Изменить номер</button>
       </div>
 
     {:else if screen === 'profile'}
@@ -514,36 +498,32 @@
         <p>Это нужно для оформления документов и чека.</p>
       </div>
 
-      <label class="text-field" class:invalid={profileFirstNameMissing}>
+      <label for="field-firstName" class="text-field" class:invalid={profileFirstNameMissing}>
         <span>Имя</span>
-        <input type="text" bind:value={firstName} />
+        <Input id="field-firstName" type="text" name="firstName" autocomplete="given-name" bind:value={firstName} />
         {#if profileFirstNameMissing}<small class="field-error">Укажите имя.</small>{/if}
       </label>
-      <label class="text-field" class:invalid={profileLastNameMissing}>
+      <label for="field-lastName" class="text-field" class:invalid={profileLastNameMissing}>
         <span>Фамилия</span>
-        <input type="text" bind:value={lastName} />
+        <Input id="field-lastName" type="text" name="lastName" autocomplete="family-name" bind:value={lastName} />
         {#if profileLastNameMissing}<small class="field-error">Укажите фамилию.</small>{/if}
       </label>
 
       <div class="form-actions">
-        <button class="primary-button" type="button" disabled={profileBusy} onclick={submitProfile}>
+        <button data-slot="button" class="primary-button {buttonVariants()}" type="button" disabled={profileBusy} onclick={submitProfile}>
           {profileBusy ? 'Сохраняем…' : 'Продолжить'}
         </button>
       </div>
 
     {:else if screen === 'onboarding'}
       <div class="onboarding-slide">
-        <div class="slide-glyph" aria-hidden="true">
-          {#if onboardingSlides[slideIndex].glyph === 'courier'}
-            <Truck aria-hidden="true" />
-          {:else if onboardingSlides[slideIndex].glyph === 'warehouse'}
-            <Warehouse aria-hidden="true" />
-          {:else}
-            <Monitor aria-hidden="true" />
-          {/if}
-        </div>
-        <h1>{onboardingSlides[slideIndex].title}</h1>
-        <p>{onboardingSlides[slideIndex].description}</p>
+        {#key slideIndex}
+          <div class="onboarding-frame">
+            <div class="onboarding-art"><ProductImage slot={onboardingSlides[slideIndex].image} eager /></div>
+            <h1>{onboardingSlides[slideIndex].title}</h1>
+            <p>{onboardingSlides[slideIndex].description}</p>
+          </div>
+        {/key}
 
         <div class="dots" aria-label="Прогресс онбординга">
           {#each onboardingSlides as _, index}
@@ -552,13 +532,13 @@
         </div>
 
         <div class="form-actions">
-          <button class="primary-button" type="button" onclick={nextSlide}>
+          <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={nextSlide}>
             {slideIndex === onboardingSlides.length - 1 ? 'Начать' : 'Далее'}
           </button>
         </div>
 
         {#if slideIndex < onboardingSlides.length - 1}
-          <button class="link-button standalone center" type="button" onclick={skipOnboarding}>Пропустить</button>
+          <button data-slot="button" class="link-button standalone center {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={skipOnboarding}>Пропустить</button>
         {/if}
       </div>
 
@@ -575,10 +555,10 @@
         {/if}
 
         <div class="welcome-actions">
-          <button class="primary-button" type="button" disabled={biometricBusy} onclick={tryBiometric}>
+          <button data-slot="button" class="primary-button {buttonVariants()}" type="button" disabled={biometricBusy} onclick={tryBiometric}>
             {biometricBusy ? 'Проверяем…' : 'Использовать Face ID'}
           </button>
-          <button class="link-button standalone" type="button" onclick={fallbackToOtp}>Войти по коду из SMS</button>
+          <button data-slot="button" class="link-button standalone {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={fallbackToOtp}>Войти по коду из SMS</button>
         </div>
       </div>
     {/if}
@@ -586,6 +566,7 @@
 </div>
 
 <style>
+@layer screens {
   :global(*, *::before, *::after) { box-sizing: border-box; }
   :global(html) { min-width: 320px; background: var(--color-base-100, white); }
   :global(body) { margin: 0; font-family: 'Open Sans', sans-serif; }
@@ -595,9 +576,6 @@
   .whm-app {
     --page-gutter: clamp(1.25rem, 4vw, 2.5rem);
     --content-max: 30rem;
-    --type-h1: clamp(1.7rem, 5vw, 2.3rem);
-    --type-body: 1rem;
-    --type-caption: 0.8rem;
     --soft-border: color-mix(in oklab, var(--color-base-content) 12%, transparent);
     --soft-content: color-mix(in oklab, var(--color-base-content) 62%, transparent);
     --faint-content: color-mix(in oklab, var(--color-base-content) 42%, transparent);
@@ -615,44 +593,12 @@
     transition: background-color 200ms ease, color 200ms ease;
   }
 
-  .whm-app[data-theme='bumblebee'] {
-    color-scheme: light;
-    --color-base-100: oklch(100% 0 0);
-    --color-base-200: oklch(97% 0 0);
-    --color-base-content: oklch(20% 0 0);
-    --color-primary: oklch(85% 0.199 91.936);
-    --color-secondary: oklch(75% 0.183 55.934);
-    --color-error: oklch(70% 0.191 22.216);
-    --radius-field: 0.5rem;
-    --radius-box: 1rem;
-    --border: 1px;
-  }
 
-  .whm-app[data-theme='halloween'] {
-    color-scheme: dark;
-    --color-base-100: oklch(21% 0.006 56.043);
-    --color-base-200: oklch(14% 0.004 49.25);
-    --color-base-content: oklch(84.955% 0 0);
-    --color-primary: oklch(76% 0.188 70.08);
-    --color-secondary: oklch(45.98% 0.248 305.03);
-    --color-error: oklch(65.72% 0.199 27.33);
-    --radius-field: 0.5rem;
-    --radius-box: 1rem;
-    --border: 1px;
-  }
 
   .ambient { position: fixed; z-index: -1; border-radius: 999px; pointer-events: none; opacity: 0.5; }
   .ambient-one { top: -14rem; right: -12rem; width: 30rem; height: 30rem; background: radial-gradient(circle, var(--primary-faint), transparent 68%); }
   .ambient-two { bottom: -16rem; left: -14rem; width: 34rem; height: 34rem; background: radial-gradient(circle, color-mix(in oklab, var(--color-secondary) 10%, transparent), transparent 67%); }
 
-  .theme-toggle {
-    position: absolute; top: 1.1rem; right: 1.1rem; z-index: 10;
-    width: 2.6rem; height: 2.6rem; display: grid; place-items: center;
-    border: var(--border) solid var(--soft-border); border-radius: var(--radius-field);
-    background: color-mix(in oklab, var(--color-base-100) 88%, transparent);
-    color: var(--color-base-content); cursor: pointer;
-  }
-  .theme-toggle :global(svg) { width: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
   .page-shell {
     width: min(calc(100% - (var(--page-gutter) * 2)), var(--content-max));
@@ -663,12 +609,6 @@
     flex-direction: column;
   }
 
-  .back-button {
-    width: 2.6rem; height: 2.6rem; margin-bottom: 1rem; display: grid; place-items: center;
-    border: var(--border) solid var(--soft-border); border-radius: var(--radius-field);
-    background: var(--color-base-100); color: var(--color-base-content); cursor: pointer;
-  }
-  .back-button :global(svg) { width: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
   .splash {
     flex: 1; display: grid; place-items: center; justify-items: center; gap: 0.75rem; text-align: center;
@@ -691,11 +631,10 @@
     background: var(--primary-faint); color: var(--color-base-content);
   }
   .hero-glyph :global(svg) { width: 2.1rem; fill: none; stroke: currentColor; stroke-width: 1.6; }
-  .welcome h1 { margin: 0; font-size: var(--type-h1); font-weight: 810; letter-spacing: -0.02em; text-wrap: balance; }
+  .welcome h1 { margin: 0; text-wrap: balance; }
   .welcome-actions { width: 100%; margin-top: 0.5rem; display: grid; gap: 0.75rem; }
-  .legal-links { margin-top: auto; padding-top: 1.5rem; color: var(--faint-content); font-size: var(--type-caption); display: flex; gap: 0.4rem; justify-content: center; flex-wrap: wrap; }
 
-  .page-heading h1 { margin: 0; font-size: var(--type-h1); font-weight: 800; letter-spacing: -0.02em; }
+  .page-heading h1 { margin: 0; }
   .page-heading p { margin: 0.5rem 0 1.75rem; color: var(--soft-content); }
 
   .text-field { display: grid; gap: 0.4rem; margin-top: 0.5rem; color: var(--soft-content); font-size: var(--type-caption); font-weight: 700; }
@@ -704,9 +643,9 @@
     outline: 0; background: var(--color-base-100); color: var(--color-base-content);
     transition: border-color 180ms ease, box-shadow 180ms ease;
   }
-  .text-field input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--primary-faint); }
-  .text-field.invalid input, .text-field.invalid .phone-field {
-    border-color: var(--color-error); box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-error) 16%, transparent);
+
+  .text-field.invalid > :is(input, .phone-field) {
+    border-color: var(--color-error);
   }
   .field-error { color: var(--color-error); font-weight: 700; }
   .field-caption { color: var(--faint-content); font-size: var(--type-caption); }
@@ -716,10 +655,10 @@
     border: var(--border) solid var(--soft-border); border-radius: var(--radius-field); background: var(--color-base-100);
     transition: border-color 180ms ease, box-shadow 180ms ease;
   }
-  .phone-field:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--primary-faint); }
+
   .country-code { padding: 0 0.75rem 0 0.9rem; border-right: var(--border) solid var(--soft-border); color: var(--color-base-content); font-weight: 700; }
   .phone-field input { border: 0; height: 3.1rem; padding: 0 0.9rem; background: transparent; color: var(--color-base-content); }
-  .phone-field input:focus { border: 0; box-shadow: none; }
+
 
   .inline-note { margin-top: 0.85rem; color: var(--soft-content); font-size: var(--type-caption); }
   .inline-note.warning { color: var(--color-error); font-weight: 700; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
@@ -750,27 +689,24 @@
   .otp-row { margin-top: 1.5rem; display: flex; justify-content: center; gap: 0.6rem; }
   .otp-row.locked { opacity: 0.5; }
   .otp-cell {
-    width: 3.1rem; height: 3.4rem; flex: 0 0 auto; text-align: center; font-size: 1.2rem; font-weight: 800;
+    width: 3.1rem; max-width: 3.1rem; min-width: 0; height: 3.4rem; flex: 0 1 3.1rem; padding: 0; text-align: center; font-size: var(--type-card); font-weight: 800;
     border: var(--border) solid var(--soft-border); border-radius: var(--radius-field);
     background: var(--color-base-100); color: var(--color-base-content); outline: 0;
     transition: border-color 180ms ease, box-shadow 180ms ease;
   }
-  .otp-cell:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--primary-faint); }
+
 
   @media (max-width: 380px) {
     .otp-row { gap: 0.45rem; }
-    .otp-cell { width: 2.7rem; height: 3.1rem; font-size: 1.1rem; }
+    .otp-cell { width: 2.7rem; flex-basis: 2.7rem; height: 3.1rem; font-size: var(--type-card); }
   }
 
   .otp-actions { margin-top: 1.25rem; display: grid; gap: 0.5rem; justify-items: start; }
 
   .onboarding-slide { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0.9rem; }
-  .slide-glyph {
-    width: 5rem; height: 5rem; display: grid; place-items: center; border-radius: 50%;
-    background: var(--primary-faint); color: var(--color-base-content);
-  }
-  .slide-glyph :global(svg) { width: 2.3rem; fill: none; stroke: currentColor; stroke-width: 1.6; }
-  .onboarding-slide h1 { margin: 0; font-size: var(--type-h1); font-weight: 800; }
+  .onboarding-frame { display: grid; justify-items: center; width: 100%; gap: .85rem; animation: onboarding-enter 270ms cubic-bezier(.2,.7,.25,1) both; }
+  .onboarding-art { width: min(100%, 25rem); border-radius: var(--radius-box); overflow: hidden; }
+  .onboarding-slide h1 { margin: 0; text-wrap: balance; }
   .onboarding-slide p { margin: 0; max-width: 24rem; color: var(--soft-content); }
 
   .dots { display: flex; gap: 0.4rem; margin-top: 0.5rem; }
@@ -780,15 +716,16 @@
   .onboarding-slide .form-actions { width: 100%; margin-top: 1.5rem; }
 
   @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes onboarding-enter { from { opacity: 0; transform: translateX(.7rem); } to { opacity: 1; transform: translateX(0); } }
 
-  :global(button:focus-visible), :global(input:focus-visible) {
-    outline: 3px solid color-mix(in oklab, var(--color-primary) 45%, transparent); outline-offset: 3px;
-  }
+
 
   @media (prefers-reduced-motion: reduce) {
+    .onboarding-frame { animation: none; }
     * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
 
 
 
+}
 </style>

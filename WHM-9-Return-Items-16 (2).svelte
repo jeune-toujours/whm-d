@@ -1,6 +1,14 @@
 <script>
-  import { ArrowRight, Check, ChevronLeft, Lock, Moon, Search, Sun, TriangleAlert, Truck, Warehouse, X } from '@lucide/svelte';
+  import AddressInput from './src/components/AddressInput.svelte';
+  import ProductImage from './src/components/ProductImage.svelte';
+  import VisitCalendar from './src/components/VisitCalendar.svelte';
+  import { itemImageSlot, itemPhoto } from './src/product-images.js';
+  import DialogFrame from '$lib/components/ui/dialog.svelte';
+  import AppHeader from './src/components/AppHeader.svelte';
+  import { buttonVariants } from '$lib/components/ui/button/index.js';
+  import { ArrowRight, Check, Lock, Search, TriangleAlert, Truck, Warehouse, X } from '@lucide/svelte';
   import { tick } from 'svelte';
+  import { nationalPhone, formatNationalPhone, courierAddress } from './src/courier-fields.js';
 
   /*
    * WHM-9 — Оформление возврата вещей
@@ -81,7 +89,7 @@
     }
   ];
 
-  const availableDates = Array.from({ length: 5 }, (_, index) => {
+  const demoAvailableDates = Array.from({ length: 5 }, (_, index) => {
     const date = new Date();
     date.setHours(12, 0, 0, 0);
     date.setDate(date.getDate() + index + 2);
@@ -92,7 +100,7 @@
     };
   });
 
-  const timeSlots = ['09:00–11:00', '11:00–13:00', '13:00–15:00', '15:00–17:00', '17:00–19:00'];
+  const demoTimeSlots = ['09:00–11:00', '11:00–13:00', '13:00–15:00', '15:00–17:00', '17:00–19:00'];
 
   const steps = [
     { id: 'select', label: 'Вещи' },
@@ -101,13 +109,13 @@
     { id: 'review', label: 'Проверка' }
   ];
 
-  const pickupWarehouse = {
+  const demoPickupWarehouse = {
     title: 'Склад — Север',
     address: 'Москва, Сигнальный проезд, 16',
     hours: 'Ежедневно, 09:00–20:00'
   };
 
-  const savedAddress = 'Москва, ул. Большая Дмитровка, 21';
+  const demoSavedAddress = 'Москва, ул. Большая Дмитровка, 21';
 
   const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
@@ -122,6 +130,8 @@
   }
 
   let {
+    suggestAddress,
+    live = false, config = null, savedAddress = demoSavedAddress, savedPhone = '', currentMonthlyPrice = null, draftKey = '',
     storageUnits = demoStorageUnits,
     initialSelectedIds = [],
     initialTheme = 'bumblebee',
@@ -133,11 +143,14 @@
     onComplete = () => {},
     onNavigateToOrder = () => {},
     onNavigateHome = null,
-    onExit = () => {}
+    onExit = () => {},
+    onSupport = () => {}
   } = $props();
 
+  let availableDates = $derived(live ? config.dates : demoAvailableDates), timeSlots = $derived(live ? config.slots : demoTimeSlots), pickupWarehouse = $derived(live ? config.warehouses[0] : demoPickupWarehouse);
+  let operationKey = $state(crypto.randomUUID()), createdOrderID = $state('');
   let screen = $state('select');
-  let theme = $state('bumblebee');
+  let theme = $derived(initialTheme);
   let activeFilter = $state('all');
   let searchQuery = $state('');
   let selectedIds = $state([]);
@@ -148,13 +161,14 @@
   let exitConfirm = $state(false);
   let selectedDate = $state('');
   let selectedSlot = $state('');
+  let courierDateTags = $state(null);
   let addressMode = $state('saved');
   let address = $state(savedAddress);
-  let apartment = $state('18');
+  let apartment = $state(live ? '' : '18');
   let intercom = $state('');
-  let entrance = $state('2');
-  let floor = $state('5');
-  let rawPhone = $state('9991234567');
+  let entrance = $state(live ? '' : '2');
+  let floor = $state(live ? '' : '5');
+  let rawPhone = $state(live ? nationalPhone(savedPhone) : '9991234567');
   let courierComment = $state('');
   let acceptedReturnTerms = $state(false);
   let formError = $state('');
@@ -170,7 +184,6 @@
 
   $effect.pre(() => {
     if (initialized) return;
-    theme = initialTheme;
     selectedIds = [...initialSelectedIds];
     initialized = true;
   });
@@ -185,12 +198,11 @@
       const matchesQuery =
         !query ||
         unit.title.toLowerCase().includes(query) ||
-        unit.id.toLowerCase().includes(query);
+        (unit.internalID || unit.id).toLowerCase().includes(query);
       return matchesFilter && matchesQuery;
     })
   );
-  let currentMonthly = $derived(
-    storageUnits
+  let currentMonthly = $derived(currentMonthlyPrice ?? storageUnits
       .filter((unit) => unit.status === 'stored')
       .reduce((total, unit) => total + unit.monthlyPrice, 0)
   );
@@ -201,15 +213,16 @@
   let allSelected = $derived(
     selectableUnits.length > 0 && selectableUnits.every((unit) => selectedIds.includes(unit.id))
   );
-  let tripCount = $derived(Math.max(1, Math.ceil(selectedUnits.length / 3)));
-  let baseDeliveryPrice = $derived(method === 'courier' ? 1490 + Math.max(0, tripCount - 1) * 890 : 0);
+  let tripCount = $derived(Math.max(1, Math.ceil(selectedUnits.length / (live ? config.itemsPerTrip : 3))));
+  let baseDeliveryPrice = $derived(method === 'courier' ? (live ? config.returnFee : 1490) + Math.max(0, tripCount - 1) * (live ? config.extraTripFee : 890) : 0);
   let deliveryPrice = $derived(calculatedPrice?.deliveryPrice ?? baseDeliveryPrice);
   let selectedDateLabel = $derived(availableDates.find((date) => date.id === selectedDate));
   let phoneValid = $derived(rawPhone.length === 10);
-  let formattedPhone = $derived(formatPhone(rawPhone));
+  let formattedPhone = $derived(formatNationalPhone(rawPhone));
+  let addressState = $derived(courierAddress(address, live ? config.addresses : []));
   let scheduleValid = $derived(
-    Boolean(selectedDate && selectedSlot) &&
-      (method === 'pickup' || (address.trim().length >= 8 && phoneValid))
+    Boolean(selectedDate && selectedSlot) && (!live || (availableDates.some(d=>d.id===selectedDate) && timeSlots.includes(selectedSlot))) &&
+      (method === 'pickup' || (addressState.valid && phoneValid))
   );
   let currentStep = $derived(Math.max(0, steps.findIndex((step) => step.id === screen)));
   let draftExists = $derived(
@@ -217,35 +230,34 @@
   );
   let missingSelection = $derived(selectAttempted && selectedIds.length === 0);
   let missingMethod = $derived(methodAttempted && !method);
-  let missingAddress = $derived(scheduleAttempted && method === 'courier' && address.trim().length < 8);
+  let missingAddress = $derived(scheduleAttempted && method === 'courier' && !addressState.valid);
   let missingPhone = $derived(scheduleAttempted && method === 'courier' && !phoneValid);
   let missingDate = $derived(scheduleAttempted && !selectedDate);
   let missingSlot = $derived(scheduleAttempted && !selectedSlot);
   let missingConsent = $derived(reviewAttempted && !acceptedReturnTerms);
   let visibleReturnedUnits = $derived(showAllReturnedItems ? selectedUnits : selectedUnits.slice(0, 5));
 
-  function toggleTheme() {
-    theme = isDark ? 'bumblebee' : 'halloween';
-    window.dispatchEvent(new CustomEvent('whm-theme-change', { detail: theme }));
-  }
-
+  $effect(() => {
+    if (!live || !initialized || !draftKey || screen === 'success') return;
+    sessionStorage.setItem(draftKey, JSON.stringify({ operationKey, selectedIds, method, selectedDate, selectedSlot, address, apartment, intercom, entrance, floor, rawPhone, courierComment }));
+  });
+  $effect.pre(() => {
+    if (!live || !draftKey || !initialized) return;
+    const raw = sessionStorage.getItem(draftKey);
+    if (raw && !draftRestored) {
+      draftRestored = true;
+      try { const d = JSON.parse(raw); operationKey = d.operationKey || operationKey; selectedIds = initialSelectedIds.length ? [...initialSelectedIds] : (d.selectedIds || []); method = d.method || ''; selectedDate = d.selectedDate || ''; selectedSlot = d.selectedSlot || ''; address = d.address || ''; apartment = d.apartment || ''; intercom = d.intercom || ''; entrance = d.entrance || ''; floor = d.floor || ''; rawPhone = nationalPhone(d.rawPhone || rawPhone); courierComment = d.courierComment || ''; } catch {}
+    }
+  });
+  let draftRestored = $state(false);
+  $effect(() => { if (live && !isBusy && screen !== 'success') { const available = new Set(selectableUnits.map(u => u.id)); const next = selectedIds.filter(id => available.has(id)); if (next.length !== selectedIds.length) { selectedIds = next; formError = 'Статус вещей изменился. Недоступные позиции сняты с выбора.'; } } });
   function formatMoney(value) {
     return new Intl.NumberFormat('ru-RU').format(value) + ' ₽';
   }
 
-  function formatPhone(value) {
-    const digits = value.replace(/\D/g, '').slice(0, 10);
-    const parts = [
-      digits.slice(0, 3),
-      digits.slice(3, 6),
-      digits.slice(6, 8),
-      digits.slice(8, 10)
-    ].filter(Boolean);
-    return parts.join(' ');
-  }
-
   function handlePhoneInput(event) {
-    rawPhone = event.currentTarget.value.replace(/\D/g, '').slice(0, 10);
+    rawPhone = nationalPhone(event.currentTarget.value);
+    event.currentTarget.value = formatNationalPhone(rawPhone);
     formError = '';
   }
 
@@ -294,6 +306,14 @@
     formError = '';
   }
 
+  function selectCourierDate(id) {
+    if (selectedDate !== id) selectedSlot = '';
+    selectedDate = id;
+    formError = '';
+    const index = availableDates.findIndex(date => date.id === id);
+    courierDateTags?.children[index]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
   function goToSchedule() {
     methodAttempted = true;
     if (!method) {
@@ -335,6 +355,7 @@
 
   function buildPayload() {
     return {
+      operationKey, quoteHash: calculatedPrice?.quote?.hash, consent: acceptedReturnTerms,
       selectedIds: [...selectedIds],
       units: selectedUnits,
       method,
@@ -345,7 +366,7 @@
         tripCount,
         address: method === 'courier'
           ? {
-              address,
+              address: addressState.address,
               apartment,
               intercom,
               entrance,
@@ -375,7 +396,7 @@
     formError = '';
 
     try {
-      if (deliveryPrice > 0) {
+      if (deliveryPrice > 0 && !live) {
         paymentState = 'processing';
         const payment = await onOpenPayment({
           amount: deliveryPrice,
@@ -397,7 +418,9 @@
         return;
       }
 
-      orderId = result?.orderId || 'WHM-R-2048';
+      createdOrderID = result?.orderId || '';
+      orderId = result?.orderNumber || result?.orderId || (live ? '' : 'WHM-R-2048');
+      if (live && draftKey) sessionStorage.removeItem(draftKey);
       paymentState = 'success';
       await delay(350);
       screen = 'success';
@@ -423,11 +446,13 @@
     if (draftExists) {
       exitConfirm = true;
     } else {
+      if (live && draftKey) sessionStorage.removeItem(draftKey);
       onExit({ draft: null });
     }
   }
 
   function confirmExit(saveDraft) {
+    if (!saveDraft && live && draftKey) sessionStorage.removeItem(draftKey);
     const draft = saveDraft ? buildPayload() : null;
     exitConfirm = false;
     onExit({ draft });
@@ -466,30 +491,9 @@
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
-  <header class="app-header">
-    <button class="brand" type="button" aria-label="Закрыть оформление" onclick={requestExit}>
-      <span class="system-label">Клиентский интерфейс</span>
-    </button>
-
-    <div class="header-actions">
-      {#if screen !== 'success'}
-        <button class="close-button" type="button" onclick={requestExit}>Закрыть</button>
-      {/if}
-      <button
-        class="theme-toggle"
-        type="button"
-        aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
-        title={isDark ? 'Светлая тема' : 'Тёмная тема'}
-        onclick={toggleTheme}
-      >
-        {#if isDark}
-          <Sun aria-hidden="true" />
-        {:else}
-          <Moon aria-hidden="true" />
-        {/if}
-      </button>
-    </div>
-  </header>
+  <AppHeader {theme} homeHref="" onBrand={screen === 'success' ? onNavigateHome : requestExit}
+    onBack={screen === 'success' ? undefined : goBack} onClose={screen === 'success' ? undefined : requestExit}
+    step={screen === 'success' ? undefined : currentStep + 1} totalSteps={steps.length} />
 
   <main class="flow-shell">
     {#if screen !== 'success'}
@@ -511,10 +515,8 @@
     {#key screen}
       {#if screen === 'success'}
         <section class="success-layout screen-enter">
-          <div class="success-card">
-            <div class="success-icon" aria-hidden="true">
-              <Check aria-hidden="true" />
-            </div>
+          <div data-slot="card" class="success-card">
+            <div class="success-art"><ProductImage slot="request-confirmed" eager /></div>
             <div class="success-copy">
               <h1>Заявка на возврат создана</h1>
               <p>Мы подтвердим заявку и начнём сборку вещей на складе.</p>
@@ -526,7 +528,7 @@
             </div>
 
             <div class="success-details">
-              <article class="returned-items-card">
+              <article data-slot="card" class="returned-items-card">
                 <span>Возвращаем</span>
                 <div class="returned-items-list">
                   {#each visibleReturnedUnits as unit}
@@ -574,15 +576,15 @@
 
             <div class="success-actions">
               <button
-                class="primary-button"
+                data-slot="button" class="primary-button {buttonVariants()}"
                 type="button"
-                onclick={() => onNavigateToOrder({ ...buildPayload(), orderId })}
+                onclick={() => onNavigateToOrder({ ...buildPayload(), orderId: live ? createdOrderID : orderId })}
               >
                 <span>Перейти к заказу</span>
                 <ArrowRight aria-hidden="true" />
               </button>
               <button
-                class="secondary-button"
+                data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}"
                 type="button"
                 onclick={() => (typeof onNavigateHome === 'function' ? onNavigateHome() : resetFlow())}
               >На главный экран</button>
@@ -591,14 +593,7 @@
         </section>
       {:else}
         <div class="flow-layout screen-enter">
-          <section class="content-panel">
-            <div class="panel-top">
-              <button class="back-button" type="button" aria-label="Назад" onclick={goBack}>
-                <ChevronLeft aria-hidden="true" />
-              </button>
-              <span class="form-progress">{currentStep + 1} / {steps.length}</span>
-            </div>
-
+          <section data-slot="card" class="content-panel">
             {#if screen === 'select'}
               <div class="page-heading">
                 <h1>Что хотите вернуть?</h1>
@@ -609,7 +604,7 @@
                 <Search aria-hidden="true" />
                 <input
                   type="search"
-                  placeholder="Поиск по названию или номеру"
+                  placeholder="Название или номер"
                   bind:value={searchQuery}
                   aria-label="Поиск по названию или номеру"
                 />
@@ -643,9 +638,8 @@
                       <span class="custom-check" aria-hidden="true">
                         <Check aria-hidden="true" />
                       </span>
-                      <span class="media-placeholder item-placeholder" role="img" aria-label="Плейсхолдер фотографии">
-                        <span class="placeholder-glyph" aria-hidden="true"></span>
-                        <span class="placeholder-label">Фото</span>
+                      <span class="media-placeholder item-placeholder">
+                        <ProductImage slot={itemImageSlot(unit, isDark)} photo={itemPhoto(unit)} />
                       </span>
                       <span class="unit-copy">
                         <span class="unit-title-row">
@@ -653,7 +647,7 @@
                           <span class="unit-price">{formatMoney(unit.monthlyPrice)}/мес.</span>
                         </span>
                         <span class="unit-description">{unit.description}</span>
-                        <span class="unit-caption">{unit.id} · хранится с {unit.storedSince}</span>
+                        <span class="unit-caption">{unit.internalID || unit.id} · хранится с {unit.storedSince}</span>
                         {#if unit.lockReason}
                           <span class="locked-note">
                             <Lock aria-hidden="true" />
@@ -682,18 +676,7 @@
               {/if}
 
               <div class="panel-actions">
-                <button class="primary-button" type="button" onclick={goToMethod}>
-                  <span>Продолжить</span>
-                  <ArrowRight aria-hidden="true" />
-                </button>
-              </div>
-
-              <div class="mobile-summary">
-                <div>
-                  <span>Выбрано: {selectedIds.length}</span>
-                  <strong>{formatMoney(futureMonthly)}/мес. после возврата</strong>
-                </div>
-                <button class="primary-button compact-button" type="button" onclick={goToMethod}>
+                <button data-slot="button" class="primary-button {buttonVariants()}" type="button" disabled={selectedIds.length === 0} onclick={goToMethod}>
                   <span>Продолжить</span>
                   <ArrowRight aria-hidden="true" />
                 </button>
@@ -708,8 +691,8 @@
               <div class="method-list" class:has-error={missingMethod}>
                 <article class="method-card" class:selected={method === 'courier'}>
                   <button class="method-select" type="button" onclick={() => chooseMethod('courier')}>
-                    <span class="method-icon">
-                      <Truck aria-hidden="true" />
+                    <span class="method-media">
+                      <ProductImage slot="courier-full-service" eager />
                     </span>
                     <span>
                       <strong>Доставка курьером</strong>
@@ -725,8 +708,8 @@
 
                 <article class="method-card" class:selected={method === 'pickup'}>
                   <button class="method-select" type="button" onclick={() => chooseMethod('pickup')}>
-                    <span class="method-icon">
-                      <Warehouse aria-hidden="true" />
+                    <span class="method-media">
+                      <ProductImage slot="warehouse-self-service" eager />
                     </span>
                     <span>
                       <strong>Заберу со склада</strong>
@@ -746,7 +729,7 @@
               {/if}
 
               <div class="panel-actions">
-                <button class="primary-button" type="button" onclick={goToSchedule}>
+                <button data-slot="button" class="primary-button {buttonVariants()}" type="button" disabled={!method} onclick={goToSchedule}>
                   <span>Продолжить</span>
                   <ArrowRight aria-hidden="true" />
                 </button>
@@ -761,22 +744,20 @@
               {#if method === 'courier'}
                 <div class="schedule-grid">
                   <div class="address-column">
-                    <div class="address-switch">
+                    {#if savedAddress}<div class="address-switch">
                       <button class:active={addressMode === 'saved'} type="button" onclick={() => { addressMode = 'saved'; address = savedAddress; }}>Сохранённый адрес</button>
                       <button class:active={addressMode === 'new'} type="button" onclick={() => { addressMode = 'new'; address = ''; }}>Новый адрес</button>
-                    </div>
+                    </div>{/if}
 
-                    <label class="text-field full-field" class:invalid={missingAddress}>
-                      <span>Адрес доставки</span>
-                      <input
-                        type="text"
-                        autocomplete="street-address"
-                        placeholder="Начните вводить адрес"
-                        bind:value={address}
-                        oninput={() => (formError = '')}
-                      />
+                    <div class="text-field full-field" class:invalid={missingAddress || addressState.blocked}>
+                      <label for="return-address">Адрес доставки</label>
+                      <AddressInput id="return-address" value={address} suggest={suggestAddress}
+                        onChange={(value) => { address = value; formError = ''; }}
+                        invalid={missingAddress || addressState.blocked} describedBy="return-address-hint" />
+                      <small id="return-address-hint">Укажите город, улицу и дом. Квартиру и подъезд заполните ниже.</small>
                       {#if missingAddress}<small class="field-error">Укажите адрес доставки</small>{/if}
-                    </label>
+                      {#if live && addressState.blocked}<small class="field-error">Адрес вне тестовой зоны доставки.</small><button data-slot="button" class="text-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={()=>onSupport({unitId:selectedIds[0],note:'Возврат: адрес вне зоны доставки'})}>Обратиться в поддержку</button>{/if}
+                    </div>
 
                     <div class="address-fields">
                       <label class="text-field">
@@ -822,13 +803,17 @@
                   <div class="date-column">
                     <div class="schedule-section">
                       <h2>Дата</h2>
-                      <div class="date-row" class:has-error={missingDate}>
-                        {#each availableDates as date}
-                          <button class:active={selectedDate === date.id} type="button" onclick={() => { selectedDate = date.id; formError = ''; }}>
-                            <span>{date.weekday}</span>
-                            <strong>{date.day}</strong>
-                          </button>
-                        {/each}
+                      <div class="courier-dates">
+                        <VisitCalendar dates={availableDates} selected={selectedDate} onSelect={selectCourierDate} />
+                        <div class="date-row" class:has-error={missingDate} bind:this={courierDateTags}>
+                          {#each availableDates as date (date.id)}
+                            <button class:active={selectedDate === date.id} aria-pressed={selectedDate === date.id}
+                              disabled={date.disabled || date.soldOut} type="button" onclick={() => selectCourierDate(date.id)}>
+                              <span>{date.weekday}</span>
+                              <strong>{date.day}</strong>
+                            </button>
+                          {/each}
+                        </div>
                       </div>
                     </div>
                     <div class="schedule-section">
@@ -837,12 +822,12 @@
                         {#each timeSlots as slot, index}
                           <button
                             class:active={selectedSlot === slot}
-                            disabled={index === 2}
+                            disabled={!live && index === 2}
                             type="button"
                             onclick={() => { selectedSlot = slot; formError = ''; }}
                           >
                             {slot}
-                            {#if index === 2}<small>занято</small>{/if}
+                            {#if !live && index === 2}<small>занято</small>{/if}
                           </button>
                         {/each}
                       </div>
@@ -851,7 +836,7 @@
                 </div>
               {:else}
                 <div class="pickup-layout">
-                  <div class="warehouse-card">
+                  <div data-slot="card" class="warehouse-card">
                     <span class="method-icon large">
                       <Warehouse aria-hidden="true" />
                     </span>
@@ -860,7 +845,7 @@
                       <p>{pickupWarehouse.address}</p>
                       <span>{pickupWarehouse.hours}</span>
                     </div>
-                    <button class="secondary-button route-button" type="button">Построить маршрут</button>
+                    <button data-slot="button" class="secondary-button route-button {buttonVariants({ variant: 'outline' })}" type="button">Построить маршрут</button>
                   </div>
 
                   <div class="pickup-schedule">
@@ -897,7 +882,7 @@
               {/if}
 
               <div class="panel-actions">
-                <button class="primary-button" type="button" disabled={isBusy} onclick={calculateAndReview}>
+                <button data-slot="button" class="primary-button {buttonVariants()}" type="button" disabled={!scheduleValid || isBusy} onclick={calculateAndReview}>
                   {#if isBusy}
                     <span class="button-spinner"></span>
                     <span>Рассчитываем</span>
@@ -915,7 +900,7 @@
               </div>
 
               <div class="review-list">
-                <article class="review-card">
+                <article data-slot="card" class="review-card">
                   <div class="review-head">
                     <h2>Возвращаем</h2>
                     <button type="button" onclick={() => (screen = 'select')}>Изменить</button>
@@ -924,13 +909,13 @@
                     {#each selectedUnits as unit}
                       <div>
                         <span>{unit.title}</span>
-                        <strong>{unit.id}</strong>
+                        <strong>{unit.internalID || unit.id}</strong>
                       </div>
                     {/each}
                   </div>
                 </article>
 
-                <article class="review-card">
+                <article data-slot="card" class="review-card">
                   <div class="review-head">
                     <h2>Получение</h2>
                     <button type="button" onclick={() => (screen = 'method')}>Изменить</button>
@@ -945,7 +930,7 @@
                   </div>
                 </article>
 
-                <article class="review-card price-review">
+                <article data-slot="card" class="review-card price-review">
                   <div class="review-head">
                     <h2>Стоимость</h2>
                   </div>
@@ -977,7 +962,7 @@
               {/if}
 
               <div class="panel-actions">
-                <button class="primary-button" type="button" disabled={isBusy} onclick={submitReturn}>
+                <button data-slot="button" class="primary-button {buttonVariants()}" type="button" disabled={isBusy || !acceptedReturnTerms} onclick={submitReturn}>
                   {#if isBusy}
                     <span class="button-spinner"></span>
                     <span>Создаём заявку</span>
@@ -988,6 +973,21 @@
                 </button>
               </div>
             {/if}
+            <div class="mobile-summary">
+              <div>
+                <span>Выбрано: {selectedIds.length}</span>
+                <strong>{formatMoney(futureMonthly)}/мес. после возврата</strong>
+              </div>
+              <button
+                data-slot="button" class="primary-button compact-button {buttonVariants()}"
+                type="button"
+                disabled={isBusy || (screen === 'select' && selectedIds.length === 0) || (screen === 'method' && !method) || (screen === 'schedule' && !scheduleValid) || (screen === 'review' && !acceptedReturnTerms)}
+                onclick={() => { if (screen === 'select') goToMethod(); else if (screen === 'method') goToSchedule(); else if (screen === 'schedule') calculateAndReview(); else if (screen === 'review') submitReturn(); }}
+              >
+                {#if isBusy}<span class="button-spinner"></span><span>Создаём заявку</span>
+                {:else}<span>{screen === 'review' ? demoMode ? 'Оформить возврат (демо)' : deliveryPrice > 0 ? 'Оплатить ' + formatMoney(deliveryPrice) : 'Подтвердить возврат' : 'Продолжить'}</span><ArrowRight aria-hidden="true" />{/if}
+              </button>
+            </div>
           </section>
         </div>
       {/if}
@@ -995,17 +995,16 @@
   </main>
 
   {#if infoModal}
-    <div class="modal-backdrop" role="presentation" onclick={() => (infoModal = '')}>
-      <div
+    <DialogFrame onDismiss={() => (infoModal = '')}>
+      {#snippet children(dialogProps)}
+        <div {...dialogProps}
         class="modal-card"
         role="dialog"
         aria-modal="true"
         aria-labelledby="method-modal-title"
         tabindex="-1"
-        onclick={(event) => event.stopPropagation()}
-        onkeydown={(event) => event.stopPropagation()}
       >
-        <button class="modal-close" type="button" aria-label="Закрыть" onclick={() => (infoModal = '')}><X aria-hidden="true" /></button>
+        <button data-slot="button" class="modal-close {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Закрыть" onclick={() => (infoModal = '')}><X aria-hidden="true" /></button>
         {#if infoModal !== 'terms'}<span class="method-icon large">
           {#if infoModal === 'courier'}
             <Truck aria-hidden="true" />
@@ -1031,31 +1030,30 @@
             <li>Адрес и маршрут будут доступны в активном заказе</li>
           </ul>
         {/if}
-        <button class="primary-button" type="button" onclick={() => (infoModal = '')}>Понятно</button>
+        <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={() => (infoModal = '')}>Понятно</button>
       </div>
-    </div>
+      {/snippet}
+    </DialogFrame>
   {/if}
 
   {#if itemPreview}
-    <div class="modal-backdrop" role="presentation" onclick={() => (itemPreview = null)}>
-      <div
+    <DialogFrame onDismiss={() => (itemPreview = null)}>
+      {#snippet children(dialogProps)}
+        <div {...dialogProps}
         class="modal-card item-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="item-modal-title"
         tabindex="-1"
-        onclick={(event) => event.stopPropagation()}
-        onkeydown={(event) => event.stopPropagation()}
       >
-        <button class="modal-close" type="button" aria-label="Закрыть" onclick={() => (itemPreview = null)}><X aria-hidden="true" /></button>
-        <div class="media-placeholder modal-placeholder" role="img" aria-label="Плейсхолдер фотографии">
-          <span class="placeholder-glyph" aria-hidden="true"></span>
-          <span class="placeholder-label">Фото</span>
+        <button data-slot="button" class="modal-close {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Закрыть" onclick={() => (itemPreview = null)}><X aria-hidden="true" /></button>
+        <div class="media-placeholder modal-placeholder">
+          <ProductImage slot={itemImageSlot(itemPreview, isDark)} photo={itemPhoto(itemPreview)} eager />
         </div>
         <h2 id="item-modal-title">{itemPreview.title}</h2>
         <p>{itemPreview.description}</p>
         <dl>
-          <div><dt>Идентификатор</dt><dd>{itemPreview.id}</dd></div>
+          <div><dt>Идентификатор</dt><dd>{itemPreview.internalID || itemPreview.id}</dd></div>
           <div><dt>Размер</dt><dd>{itemPreview.size}</dd></div>
           <div><dt>На хранении</dt><dd>с {itemPreview.storedSince}</dd></div>
           <div><dt>Стоимость</dt><dd>{formatMoney(itemPreview.monthlyPrice)}/мес.</dd></div>
@@ -1063,36 +1061,37 @@
         {#if itemPreview.lockReason}
           <div class="warning-banner"><p>{itemPreview.lockReason}</p></div>
         {/if}
-        <button class="primary-button" type="button" onclick={() => (itemPreview = null)}>Закрыть</button>
+        <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={() => (itemPreview = null)}>Закрыть</button>
       </div>
-    </div>
+      {/snippet}
+    </DialogFrame>
   {/if}
 
   {#if exitConfirm}
-    <div class="modal-backdrop" role="presentation" onclick={() => (exitConfirm = false)}>
-      <div
+    <DialogFrame onDismiss={() => (exitConfirm = false)}>
+      {#snippet children(dialogProps)}
+        <div {...dialogProps}
         class="modal-card"
         role="dialog"
         aria-modal="true"
         aria-labelledby="exit-modal-title"
         tabindex="-1"
-        onclick={(event) => event.stopPropagation()}
-        onkeydown={(event) => event.stopPropagation()}
       >
-        <button class="modal-close" type="button" aria-label="Закрыть" onclick={() => (exitConfirm = false)}><X aria-hidden="true" /></button>
+        <button data-slot="button" class="modal-close {buttonVariants({ variant: 'outline', size: 'icon' })}" type="button" aria-label="Закрыть" onclick={() => (exitConfirm = false)}><X aria-hidden="true" /></button>
         <h2 id="exit-modal-title">Прервать оформление?</h2>
         <p>Вы можете сохранить выбранные вещи и продолжить позже.</p>
         <div class="modal-actions">
-          <button class="primary-button" type="button" onclick={() => confirmExit(true)}>Сохранить черновик</button>
-          <button class="secondary-button" type="button" onclick={() => confirmExit(false)}>Выйти без сохранения</button>
+          <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={() => confirmExit(true)}>Сохранить черновик</button>
+          <button data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={() => confirmExit(false)}>Выйти без сохранения</button>
         </div>
       </div>
-    </div>
+      {/snippet}
+    </DialogFrame>
   {/if}
 
   {#if paymentState === 'processing'}
     <div class="payment-overlay" role="status" aria-live="polite">
-      <div class="payment-card">
+      <div data-slot="card" class="payment-card">
         <span class="button-spinner large-spinner"></span>
         <h2>{demoMode ? 'Оформляем демо-заявку' : 'Переходим к оплате'}</h2>
         <p>{demoMode ? 'Реальное списание не выполняется.' : 'Оплата доставки проходит во внешнем эквайринге.'}</p>
@@ -1102,6 +1101,7 @@
 </div>
 
 <style>
+@layer screens {
   :global(*, *::before, *::after) {
     box-sizing: border-box;
   }
@@ -1130,12 +1130,7 @@
 
   .whm-app {
     --page-gutter: clamp(1rem, 3vw, 2.5rem);
-    --header-height: 5.25rem;
     --content-max: 90rem;
-    --type-h1: clamp(2.25rem, 4.2vw, 4.25rem);
-    --type-heading: clamp(1.35rem, 2.2vw, 2rem);
-    --type-body: 1rem;
-    --type-caption: 0.75rem;
     --soft-border: color-mix(in oklab, var(--color-base-content) 12%, transparent);
     --muted-border: color-mix(in oklab, var(--color-base-content) 7%, transparent);
     --soft-content: color-mix(in oklab, var(--color-base-content) 62%, transparent);
@@ -1155,61 +1150,7 @@
     transition: background-color 200ms ease, color 200ms ease;
   }
 
-  .whm-app[data-theme='bumblebee'] {
-    color-scheme: light;
-    --color-base-100: oklch(100% 0 0);
-    --color-base-200: oklch(97% 0 0);
-    --color-base-300: oklch(92% 0 0);
-    --color-base-content: oklch(20% 0 0);
-    --color-primary: oklch(85% 0.199 91.936);
-    --color-primary-content: oklch(42% 0.095 57.708);
-    --color-secondary: oklch(75% 0.183 55.934);
-    --color-secondary-content: oklch(40% 0.123 38.172);
-    --color-accent: oklch(0% 0 0);
-    --color-accent-content: oklch(100% 0 0);
-    --color-neutral: oklch(37% 0.01 67.558);
-    --color-neutral-content: oklch(92% 0.003 48.717);
-    --color-info: oklch(74% 0.16 232.661);
-    --color-info-content: oklch(39% 0.09 240.876);
-    --color-success: oklch(76% 0.177 163.223);
-    --color-success-content: oklch(37% 0.077 168.94);
-    --color-warning: oklch(82% 0.189 84.429);
-    --color-warning-content: oklch(41% 0.112 45.904);
-    --color-error: oklch(70% 0.191 22.216);
-    --color-error-content: oklch(39% 0.141 25.723);
-    --radius-selector: 1rem;
-    --radius-field: 0.5rem;
-    --radius-box: 1rem;
-    --border: 1px;
-  }
 
-  .whm-app[data-theme='halloween'] {
-    color-scheme: dark;
-    --color-base-100: oklch(21% 0.006 56.043);
-    --color-base-200: oklch(14% 0.004 49.25);
-    --color-base-300: oklch(0% 0 0);
-    --color-base-content: oklch(84.955% 0 0);
-    --color-primary: oklch(76% 0.188 70.08);
-    --color-primary-content: oklch(19.693% 0.004 196.779);
-    --color-secondary: oklch(45.98% 0.248 305.03);
-    --color-secondary-content: oklch(89.196% 0.049 305.03);
-    --color-accent: oklch(64.8% 0.223 136.073);
-    --color-accent-content: oklch(0% 0 0);
-    --color-neutral: oklch(24.371% 0.046 65.681);
-    --color-neutral-content: oklch(84.874% 0.009 65.681);
-    --color-info: oklch(54.615% 0.215 262.88);
-    --color-info-content: oklch(90.923% 0.043 262.88);
-    --color-success: oklch(62.705% 0.169 149.213);
-    --color-success-content: oklch(12.541% 0.033 149.213);
-    --color-warning: oklch(66.584% 0.157 58.318);
-    --color-warning-content: oklch(13.316% 0.031 58.318);
-    --color-error: oklch(65.72% 0.199 27.33);
-    --color-error-content: oklch(13.144% 0.039 27.33);
-    --radius-selector: 1rem;
-    --radius-field: 0.5rem;
-    --radius-box: 1rem;
-    --border: 1px;
-  }
 
   .ambient {
     position: fixed;
@@ -1235,90 +1176,15 @@
     background: radial-gradient(circle, color-mix(in oklab, var(--color-secondary) 11%, transparent), transparent 67%);
   }
 
-  .app-header {
-    position: relative;
-    z-index: 20;
-    width: min(100%, var(--content-max));
-    height: var(--header-height);
-    margin: 0 auto;
-    padding: 0 var(--page-gutter);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .brand,
-  .header-actions,
-  .panel-top,
   .filter-row,
   .review-head {
     display: flex;
     align-items: center;
   }
 
-  .brand {
-    gap: 0.7rem;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-  }
-
-  .header-actions {
-    gap: 0.65rem;
-  }
-
-  .close-button {
-    min-height: 2.75rem;
-    padding: 0.35rem 0.75rem;
-    border: 0;
-    background: transparent;
-    color: var(--soft-content);
-    cursor: pointer;
-  }
-
-  .theme-toggle,
-  .back-button {
-    width: 2.75rem;
-    height: 2.75rem;
-    display: grid;
-    place-items: center;
-    flex: 0 0 auto;
-    padding: 0;
-    border: var(--border) solid var(--soft-border);
-    border-radius: var(--radius-field);
-    background: color-mix(in oklab, var(--color-base-100) 88%, transparent);
-    color: var(--color-base-content);
-    cursor: pointer;
-    transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
-  }
-
-  .theme-toggle:hover,
-  .back-button:hover {
-    border-color: var(--color-primary);
-    background: var(--color-base-200);
-  }
-
-  .theme-toggle:active,
-  .back-button:active {
-    transform: scale(0.96);
-  }
-
-  .theme-toggle :global(svg),
-  .back-button :global(svg) {
-    width: 1.2rem;
-    height: 1.2rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
   .flow-shell {
     width: min(calc(100% - (var(--page-gutter) * 2)), var(--content-max));
-    min-height: calc(100dvh - var(--header-height) - 1.5rem);
+    min-height: calc(100dvh - var(--layout-header-height) - 1.5rem);
     margin: 0 auto 1.5rem;
   }
 
@@ -1398,16 +1264,7 @@
     padding: clamp(1.25rem, 3.5vw, 3.5rem);
   }
 
-  .panel-top {
-    justify-content: space-between;
-  }
 
-  .form-progress {
-    color: var(--faint-content);
-    font-weight: 750;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-  }
 
   .page-heading {
     max-width: 48rem;
@@ -1417,10 +1274,6 @@
   .page-heading h1,
   .success-copy h1 {
     margin: 0;
-    font-size: var(--type-h1);
-    font-weight: 810;
-    letter-spacing: -0.045em;
-    line-height: 1.02;
     text-wrap: balance;
   }
 
@@ -1444,10 +1297,7 @@
     transition: border-color 180ms ease, box-shadow 180ms ease;
   }
 
-  .search-field:focus-within {
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 3px var(--primary-faint);
-  }
+
 
   .search-field :global(svg) {
     width: 1.1rem;
@@ -1634,60 +1484,11 @@
     color: color-mix(in oklab, var(--color-base-content) 48%, transparent);
   }
 
-  .media-placeholder::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(135deg, transparent 49.8%, color-mix(in oklab, var(--color-base-content) 7%, transparent) 50%, transparent 50.2%);
-    pointer-events: none;
-  }
-
-  .placeholder-glyph {
-    position: relative;
-    z-index: 1;
-    width: 2.2rem;
-    height: 1.65rem;
-    border: 1.5px solid currentColor;
-    border-radius: 0.35rem;
-    opacity: 0.72;
-  }
-
-  .placeholder-glyph::before {
-    content: '';
-    position: absolute;
-    left: 0.35rem;
-    top: 0.3rem;
-    width: 0.32rem;
-    height: 0.32rem;
-    border: 1.5px solid currentColor;
-    border-radius: 50%;
-  }
-
-  .placeholder-glyph::after {
-    content: '';
-    position: absolute;
-    left: 0.38rem;
-    right: 0.38rem;
-    bottom: 0.34rem;
-    height: 0.6rem;
-    border: 1.5px solid currentColor;
-    border-width: 1.5px 1.5px 0 0;
-    transform: skewX(-35deg) rotate(-25deg);
-  }
-
-  .placeholder-label {
-    position: absolute;
-    z-index: 1;
-    right: 0.55rem;
-    bottom: 0.4rem;
-    color: currentColor;
-    font-weight: 650;
-  }
-
   .item-placeholder {
     width: 5.7rem;
-    height: 6.4rem;
+    aspect-ratio: 1;
   }
+  .media-placeholder :global(.product-image) { position: absolute; inset: 0; height: 100%; object-fit: cover; }
 
   .unit-copy {
     min-width: 0;
@@ -1703,7 +1504,9 @@
   }
 
   .unit-title-row > strong {
-    font-weight: 780;
+    font-size: var(--type-card);
+    font-weight: 700;
+    line-height: 1.3;
   }
 
   .unit-price {
@@ -1916,8 +1719,8 @@
   }
 
   .method-select strong {
-    font-size: var(--type-heading);
-    line-height: 1.2;
+    font-size: var(--type-card);
+    line-height: 1.3;
   }
 
   .method-select span span {
@@ -1933,6 +1736,9 @@
     border-radius: var(--radius-field);
     background: var(--primary-soft);
   }
+
+  .method-media { width: clamp(4rem, 16vw, 7rem); aspect-ratio: 16 / 9; border-radius: var(--radius-field); overflow: hidden; }
+  .method-media :global(.product-image) { height: 100%; object-fit: cover; }
 
   .method-icon.large {
     width: 3.6rem;
@@ -2034,19 +1840,11 @@
     transition: border-color 180ms ease, box-shadow 180ms ease;
   }
 
-  .text-field.invalid > input,
-  .text-field.invalid textarea,
   .text-field.invalid .phone-field {
     border-color: var(--color-error);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-error) 16%, transparent);
   }
 
-  .text-field > input:focus,
-  .text-field textarea:focus,
-  .phone-field:focus-within {
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 3px var(--primary-faint);
-  }
+
 
   .text-field input::placeholder,
   .text-field textarea::placeholder {
@@ -2100,9 +1898,6 @@
   .modal-card h2,
   .payment-card h2 {
     margin: 0;
-    font-size: var(--type-heading);
-    font-weight: 780;
-    letter-spacing: -0.025em;
   }
 
   .date-row {
@@ -2114,6 +1909,17 @@
     border: 2px solid transparent;
     border-radius: var(--radius-box);
     transition: border-color 180ms ease;
+  }
+
+  .courier-dates { display: flex; align-items: center; min-width: 0; gap: .4rem; margin-top: .7rem; }
+  .courier-dates .date-row {
+    min-width: 0;
+    margin-top: 0;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(4.65rem, 1fr);
+    overflow-x: auto;
+    scrollbar-width: thin;
   }
 
   .date-row.has-error,
@@ -2349,7 +2155,7 @@
   }
 
   .success-layout {
-    min-height: calc(100dvh - var(--header-height) - 1.5rem);
+    min-height: calc(100dvh - var(--layout-header-height) - 1.5rem);
     display: grid;
     place-items: center;
   }
@@ -2363,24 +2169,7 @@
     box-shadow: 0 24px 70px color-mix(in oklab, var(--color-base-content) 7%, transparent);
   }
 
-  .success-icon {
-    width: 4.5rem;
-    height: 4.5rem;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    background: var(--color-success);
-    color: var(--color-success-content);
-  }
-
-  .success-icon :global(svg) {
-    width: 2.1rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
+  .success-art { width: min(100%, 20rem); border-radius: var(--radius-box); overflow: hidden; }
 
   .success-copy {
     margin-top: 1.5rem;
@@ -2624,13 +2413,7 @@
     to { transform: rotate(360deg); }
   }
 
-  :global(button:focus-visible),
-  :global(input:focus-visible),
-  :global(textarea:focus-visible),
-  :global(a:focus-visible) {
-    outline: 3px solid color-mix(in oklab, var(--color-primary) 45%, transparent);
-    outline-offset: 3px;
-  }
+
 
   @media (max-width: 1080px) {
     .storage-grid,
@@ -2644,13 +2427,9 @@
   }
 
   @media (max-width: 900px) {
-    .whm-app {
-      --header-height: 4.5rem;
-    }
-
     .flow-shell {
       width: 100%;
-      min-height: calc(100dvh - var(--header-height));
+      min-height: calc(100dvh - var(--layout-header-height));
       margin: 0;
     }
 
@@ -2667,7 +2446,7 @@
     }
 
     .content-panel {
-      min-height: calc(100dvh - var(--header-height) - 4.2rem);
+      min-height: calc(100dvh - var(--layout-header-height) - 4.2rem);
       padding: 1.25rem var(--page-gutter) 7.5rem;
     }
 
@@ -2715,11 +2494,11 @@
     }
 
     .success-layout {
-      min-height: calc(100dvh - var(--header-height));
+      min-height: calc(100dvh - var(--layout-header-height));
     }
 
     .success-card {
-      min-height: calc(100dvh - var(--header-height));
+      min-height: calc(100dvh - var(--layout-header-height));
       border-width: 1px 0 0;
       border-radius: 0;
       box-shadow: none;
@@ -2733,21 +2512,6 @@
   }
 
   @media (max-width: 680px) {
-    .whm-app {
-      --type-h1: clamp(2rem, 8.5vw, 2.65rem);
-      --type-heading: clamp(1.35rem, 6vw, 1.75rem);
-      --type-body: 0.9375rem;
-      --type-caption: 0.75rem;
-    }
-
-    .app-header {
-      padding: 0 1rem;
-    }
-
-    .close-button {
-      display: none;
-    }
-
     .progress-panel {
       min-height: 3.8rem;
       padding: 0.65rem 1rem;
@@ -2790,7 +2554,13 @@
     .segmented-control {
       width: 100%;
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .segmented-control button {
+      padding-inline: .2rem;
+      font-size: var(--type-secondary);
+      white-space: nowrap;
     }
 
     .select-all-button {
@@ -2807,7 +2577,6 @@
 
     .item-placeholder {
       width: 5rem;
-      height: 5.9rem;
     }
 
     .detail-button {
@@ -2872,15 +2641,7 @@
       padding: 1.25rem 1rem max(1rem, env(safe-area-inset-bottom));
     }
 
-    .success-icon {
-      width: 3.8rem;
-      height: 3.8rem;
-    }
 
-    .modal-backdrop {
-      align-items: end;
-      padding: 0;
-    }
 
     .modal-card {
       width: 100%;
@@ -2891,6 +2652,11 @@
   }
 
   @media (max-width: 400px) {
+    .unit-title-row {
+      flex-direction: column;
+      gap: .15rem;
+    }
+
     .mobile-summary {
       grid-template-columns: minmax(0, 1fr) 9rem;
       padding-left: 0.8rem;
@@ -2902,11 +2668,6 @@
     }
   }
 
-  .page-heading h1,
-  .success-copy h1 {
-    font-size: var(--type-h1);
-  }
-
   .method-select strong,
   .schedule-section h2,
   .review-head h2,
@@ -2914,36 +2675,6 @@
   .modal-card h2,
   .payment-card h2 {
     font-size: var(--type-heading);
-  }
-
-  .whm-app p,
-  .whm-app button,
-  .whm-app input,
-  .whm-app textarea,
-
-  .whm-app .form-progress,
-  .whm-app .placeholder-label,
-  .whm-app .unit-price,
-  .whm-app .unit-description,
-  .whm-app .unit-caption,
-  .whm-app .locked-note,
-  .whm-app .detail-button,
-  .whm-app .method-footer,
-  .whm-app .text-field,
-  .whm-app .text-field small,
-  .whm-app .date-row span,
-  .whm-app .date-row strong,
-  .whm-app .slot-grid small,
-  .whm-app .review-head button,
-  .whm-app .review-items span,
-  .whm-app .review-items strong,
-  .whm-app .review-main span,
-  .whm-app .consent-item,
-  .whm-app .inline-error,
-  .whm-app .field-error,
-  .whm-app .success-details span,
-  .whm-app .status-route span {
-    font-size: var(--type-caption);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -2959,4 +2690,5 @@
 
 
 
+}
 </style>

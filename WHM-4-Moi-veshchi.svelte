@@ -1,6 +1,11 @@
 <script>
-  import { ArrowRight, ChevronRight, CircleHelp, Moon, RefreshCw, Search, Sun, TriangleAlert, User, Warehouse } from '@lucide/svelte';
-  import { tick } from 'svelte';
+  import StorageSummary from './src/components/StorageSummary.svelte';
+  import ProductImage from './src/components/ProductImage.svelte';
+  import { itemImageSlot, itemPhoto } from './src/product-images.js';
+  import AppHeader from './src/components/AppHeader.svelte';
+  import { buttonVariants } from '$lib/components/ui/button/index.js';
+  import { ArrowRight, ChevronRight, RefreshCw, Search, TriangleAlert, Warehouse } from '@lucide/svelte';
+  import { tick, onMount } from 'svelte';
 
   /*
    * WHM-4 — Главный экран: Мои вещи
@@ -97,7 +102,7 @@
 
   let {
     initialTheme = 'bumblebee',
-    userName = '',
+    userName = '', liveDashboard = null,
     onLoadDashboard = defaultLoadDashboard,
     onOpenItem = null,
     onGoToHandover = () => {},
@@ -110,7 +115,7 @@
     onOpenSupport = () => {}
   } = $props();
 
-  let theme = $state('bumblebee');
+  let theme = $derived(initialTheme);
   let initialized = $state(false);
   let loading = $state(true);
   let loadError = $state(false);
@@ -118,7 +123,7 @@
 
   let units = $state([]);
   let activeOrders = $state([]);
-  let nextChargeDate = $state('');
+  let nextChargeDate = $state(''), billedMonthly = $state(null);
 
   let activeFilter = $state('all');
   let searchQuery = $state('');
@@ -126,13 +131,11 @@
 
   $effect.pre(() => {
     if (initialized) return;
-    theme = initialTheme;
     initialized = true;
   });
 
-  $effect(() => {
-    fetchDashboard();
-  });
+  onMount(() => { if (!liveDashboard) void fetchDashboard(); });
+  $effect(() => { if (liveDashboard) { units=liveDashboard.units;activeOrders=liveDashboard.activeOrders;nextChargeDate=liveDashboard.nextChargeDate;billedMonthly=liveDashboard.monthlyPrice;loading=false; } });
 
   async function fetchDashboard() {
     loading = true;
@@ -164,11 +167,6 @@
     }
   }
 
-  function toggleTheme() {
-    theme = isDark ? 'bumblebee' : 'halloween';
-    window.dispatchEvent(new CustomEvent('whm-theme-change', { detail: theme }));
-  }
-
   function formatMoney(value) {
     return new Intl.NumberFormat('ru-RU').format(value) + ' ₽';
   }
@@ -198,7 +196,7 @@
   let isDark = $derived(theme === 'halloween');
   let hasUnits = $derived(units.length > 0);
   let currentMonthly = $derived(
-    units.filter((unit) => unit.status === 'stored').reduce((sum, unit) => sum + unit.monthlyPrice, 0)
+    billedMonthly ?? units.filter((unit) => unit.status === 'stored').reduce((sum, unit) => sum + unit.monthlyPrice, 0)
   );
   let showSearchControls = $derived(units.length > 8);
   let visibleActiveOrders = $derived(activeOrders.slice(0, 3));
@@ -210,7 +208,7 @@
       const matchesQuery =
         !query ||
         unit.title.toLowerCase().includes(query) ||
-        unit.id.toLowerCase().includes(query);
+        (unit.internalID || unit.id).toLowerCase().includes(query);
       return matchesFilter && matchesQuery;
     })
   );
@@ -226,44 +224,19 @@
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
-  <header class="app-header">
-    <div class="brand" aria-label="Клиентский интерфейс">
-      <span class="system-label">Клиентский интерфейс</span>
-    </div>
-
-    <div class="header-actions">
-      <button class="icon-button" type="button" aria-label="Поддержка" onclick={onOpenSupport}>
-        <CircleHelp aria-hidden="true" />
-      </button>
-      <button
-        class="icon-button"
-        type="button"
-        aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
-        onclick={toggleTheme}
-      >
-        {#if isDark}
-          <Sun aria-hidden="true" />
-        {:else}
-          <Moon aria-hidden="true" />
-        {/if}
-      </button>
-      <button class="icon-button" type="button" aria-label="Профиль и биллинг" onclick={onOpenProfile}>
-        <User aria-hidden="true" />
-      </button>
-    </div>
-  </header>
+  <AppHeader {theme} mobileBrand onSupport={onOpenSupport} onProfile={onOpenProfile} />
 
   <main class="dashboard-shell">
     <div class="page-heading">
-      <h1>{greeting}</h1>
-      <p>Вещи на хранении, статусы и стоимость — в одном месте.</p>
+      {#if userName}<p class="greeting">{greeting}</p>{/if}
+      <h1>Мои вещи</h1>
     </div>
 
     {#if loadError}
       <div class="error-banner" role="alert">
         <TriangleAlert aria-hidden="true" />
         <span>Не удалось загрузить данные.</span>
-        <button class="link-button" type="button" onclick={fetchDashboard}>Повторить</button>
+        <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={fetchDashboard}>Повторить</button>
       </div>
     {/if}
 
@@ -279,45 +252,29 @@
         <div class="empty-illustration" aria-hidden="true">
           <Warehouse aria-hidden="true" />
         </div>
-        <h2>У вас пока нет вещей на хранении</h2>
-        <p>Сдайте вещи на хранение — мы заберём их и разместим на складе.</p>
-        <button class="primary-button" type="button" onclick={onGoToHandover}>
+        <h2>{currentMonthly > 0 ? 'Вещи участвуют в активной заявке' : 'У вас пока нет вещей на хранении'}</h2>
+        {#if currentMonthly > 0}<p>Хранение сейчас: {formatMoney(currentMonthly)}/мес. Стоимость изменится после передачи вещей.</p>{/if}
+        <p>{currentMonthly > 0 ? 'Статус и состав заявки доступны в активном заказе.' : 'Сдайте вещи на хранение — мы заберём их и разместим на складе.'}</p>
+        <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={onGoToHandover}>
           <span>Сдать вещи</span>
           <ArrowRight aria-hidden="true" />
         </button>
       </section>
     {:else}
-      <section class="summary-card">
-        <div class="summary-main">
-          <span class="summary-label">Хранение сейчас</span>
-          <strong class="summary-value">{formatMoney(currentMonthly)}/мес.</strong>
-          <span class="summary-caption">{units.length} {units.length === 1 ? 'вещь' : 'вещи'} на хранении</span>
-        </div>
-        <div class="summary-side">
-          {#if nextChargeDate}
-            <span class="summary-caption">Следующее списание: {nextChargeDate}</span>
-          {/if}
-          <button class="link-button" type="button" onclick={onOpenHistory}>История заказов</button>
-        </div>
-        <button
-          class="refresh-button"
-          type="button"
-          aria-label="Обновить"
-          disabled={refreshing}
-          onclick={refresh}
-        >
-          <RefreshCw class={refreshing ? 'spinning' : ''} aria-hidden="true" />
-        </button>
-      </section>
+      <StorageSummary amount={formatMoney(currentMonthly)} count={units.length} {nextChargeDate} {refreshing} onRefresh={refresh} {onOpenHistory} />
 
       {#if visibleActiveOrders.length > 0}
         <div class="active-orders">
           {#each visibleActiveOrders as order}
             <button class="active-order-banner" type="button" onclick={() => onOpenActiveOrder(order)}>
-              <span class="active-order-type">{order.type === 'return' ? 'Возврат' : 'Сдача'}</span>
-              <span class="active-order-stage">{order.stage}</span>
-              <span class="active-order-next">{order.nextEventLabel}</span>
-              <ChevronRight aria-hidden="true" />
+              <span class="active-order-details">
+                <span class="active-order-heading">
+                  <span class="active-order-type">{order.type === 'return' ? 'Возврат' : 'Сдача'}</span>
+                  <span class="active-order-stage">{order.stage}</span>
+                </span>
+                {#if order.nextEventLabel}<span class="active-order-next">{order.nextEventLabel}</span>{/if}
+              </span>
+              <span class="active-order-open">Детали <ChevronRight aria-hidden="true" /></span>
             </button>
           {/each}
           {#if overflowActiveOrdersCount > 0}
@@ -329,12 +286,12 @@
       {/if}
 
       <div class="action-row">
-        <button class="primary-button" type="button" onclick={onGoToHandover}>
+        <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={onGoToHandover}>
           <span>Сдать вещи</span>
           <ArrowRight aria-hidden="true" />
         </button>
         <button
-          class="secondary-button"
+          data-slot="button" class="secondary-button {buttonVariants({ variant: 'outline' })}"
           type="button"
           disabled={!hasUnits}
           title={!hasUnits ? 'Нет вещей на хранении для возврата' : undefined}
@@ -356,20 +313,19 @@
             />
           </label>
           <div class="segmented-control" aria-label="Фильтр вещей">
-            <button class:active={activeFilter === 'all'} type="button" onclick={() => (activeFilter = 'all')}>Все</button>
-            <button class:active={activeFilter === 'box'} type="button" onclick={() => (activeFilter = 'box')}>Коробки</button>
-            <button class:active={activeFilter === 'item'} type="button" onclick={() => (activeFilter = 'item')}>Предметы</button>
+            <button aria-pressed={activeFilter === 'all'} class:active={activeFilter === 'all'} type="button" onclick={() => (activeFilter = 'all')}>Все</button>
+            <button aria-pressed={activeFilter === 'box'} class:active={activeFilter === 'box'} type="button" onclick={() => (activeFilter = 'box')}>Коробки</button>
+            <button aria-pressed={activeFilter === 'item'} class:active={activeFilter === 'item'} type="button" onclick={() => (activeFilter = 'item')}>Предметы</button>
           </div>
         </div>
       {/if}
 
       <div class="unit-grid">
         {#each filteredUnits as unit}
-          <article class="unit-card">
+          <article data-slot="card" class="unit-card">
             <button class="unit-main" type="button" onclick={() => openItemDetails(unit)}>
-              <span class="media-placeholder item-placeholder" role="img" aria-label="Плейсхолдер фотографии">
-                <span class="placeholder-glyph" aria-hidden="true"></span>
-                <span class="placeholder-label">Фото</span>
+              <span class="media-placeholder item-placeholder">
+                <ProductImage slot={itemImageSlot(unit, isDark)} photo={itemPhoto(unit)} />
               </span>
               <span class="unit-copy">
                 <span class="unit-title-row">
@@ -377,20 +333,20 @@
                   <span class="unit-price">{formatMoney(unit.monthlyPrice)}/мес.</span>
                 </span>
                 <span class="unit-description">{unit.description}</span>
-                <span class="unit-caption">{unit.id} · хранится с {unit.storedSinceLabel}</span>
-                <span class="unit-status">На хранении</span>
+                <span class="unit-caption">{unit.internalID || unit.id}{unit.storedSinceLabel ? ` · хранится с ${unit.storedSinceLabel}` : ''}</span>
+                <span class="unit-status">{unit.statusLabel || 'На хранении'}</span>
               </span>
             </button>
             <div class="unit-actions">
-              <button class="link-button" type="button" onclick={() => openItemDetails(unit)}>Подробнее</button>
-              <button class="link-button" type="button" onclick={() => quickReturn(unit)}>Вернуть эту вещь</button>
+              <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={() => openItemDetails(unit)}>Подробнее</button>
+              <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" disabled={Boolean(unit.lockReason)} onclick={() => quickReturn(unit)}>Вернуть эту вещь</button>
             </div>
           </article>
         {/each}
         {#if filteredUnits.length === 0}
           <div class="empty-search">
             <p>Ничего не найдено. Проверьте название или номер.</p>
-            <button class="link-button" type="button" onclick={() => { searchQuery = ''; activeFilter = 'all'; }}>Сбросить поиск</button>
+            <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" onclick={() => { searchQuery = ''; activeFilter = 'all'; }}>Сбросить поиск</button>
           </div>
         {/if}
       </div>
@@ -399,6 +355,7 @@
 </div>
 
 <style>
+@layer screens {
   :global(*, *::before, *::after) {
     box-sizing: border-box;
   }
@@ -425,12 +382,7 @@
 
   .whm-app {
     --page-gutter: clamp(1rem, 3vw, 2.5rem);
-    --header-height: 5.25rem;
     --content-max: 72rem;
-    --type-h1: clamp(2rem, 3.6vw, 3rem);
-    --type-heading: clamp(1.2rem, 2vw, 1.6rem);
-    --type-body: 1rem;
-    --type-caption: 0.75rem;
     --soft-border: color-mix(in oklab, var(--color-base-content) 12%, transparent);
     --muted-border: color-mix(in oklab, var(--color-base-content) 7%, transparent);
     --soft-content: color-mix(in oklab, var(--color-base-content) 62%, transparent);
@@ -450,35 +402,7 @@
     transition: background-color 200ms ease, color 200ms ease;
   }
 
-  .whm-app[data-theme='bumblebee'] {
-    color-scheme: light;
-    --color-base-100: oklch(100% 0 0);
-    --color-base-200: oklch(97% 0 0);
-    --color-base-content: oklch(20% 0 0);
-    --color-primary: oklch(85% 0.199 91.936);
-    --color-primary-content: oklch(42% 0.095 57.708);
-    --color-secondary: oklch(75% 0.183 55.934);
-    --color-warning: oklch(82% 0.189 84.429);
-    --color-error: oklch(70% 0.191 22.216);
-    --radius-field: 0.5rem;
-    --radius-box: 1rem;
-    --border: 1px;
-  }
 
-  .whm-app[data-theme='halloween'] {
-    color-scheme: dark;
-    --color-base-100: oklch(21% 0.006 56.043);
-    --color-base-200: oklch(14% 0.004 49.25);
-    --color-base-content: oklch(84.955% 0 0);
-    --color-primary: oklch(76% 0.188 70.08);
-    --color-primary-content: oklch(19.693% 0.004 196.779);
-    --color-secondary: oklch(45.98% 0.248 305.03);
-    --color-warning: oklch(66.584% 0.157 58.318);
-    --color-error: oklch(65.72% 0.199 27.33);
-    --radius-field: 0.5rem;
-    --radius-box: 1rem;
-    --border: 1px;
-  }
 
   .ambient {
     position: fixed;
@@ -504,60 +428,6 @@
     background: radial-gradient(circle, color-mix(in oklab, var(--color-secondary) 11%, transparent), transparent 67%);
   }
 
-  .app-header {
-    position: relative;
-    z-index: 20;
-    width: min(100%, var(--content-max));
-    height: var(--header-height);
-    margin: 0 auto;
-    padding: 0 var(--page-gutter);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-  }
-
-  .header-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-  }
-
-  .icon-button {
-    width: 2.75rem;
-    height: 2.75rem;
-    display: grid;
-    place-items: center;
-    flex: 0 0 auto;
-    padding: 0;
-    border: var(--border) solid var(--soft-border);
-    border-radius: var(--radius-field);
-    background: color-mix(in oklab, var(--color-base-100) 88%, transparent);
-    color: var(--color-base-content);
-    cursor: pointer;
-    transition: border-color 180ms ease, background 180ms ease;
-  }
-
-  .icon-button:hover {
-    border-color: var(--color-primary);
-    background: var(--color-base-200);
-  }
-
-  .icon-button :global(svg) {
-    width: 1.2rem;
-    height: 1.2rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
   .dashboard-shell {
     width: min(calc(100% - (var(--page-gutter) * 2)), var(--content-max));
     margin: 0 auto 3rem;
@@ -570,9 +440,6 @@
 
   .page-heading h1 {
     margin: 0;
-    font-size: var(--type-h1);
-    font-weight: 810;
-    letter-spacing: -0.03em;
   }
 
   .page-heading p {
@@ -634,64 +501,14 @@
     animation: shimmer 1.4s ease infinite;
   }
 
-  .summary-main {
-    display: grid;
-    gap: 0.25rem;
-  }
 
-  .summary-label {
-    color: var(--soft-content);
-    font-size: var(--type-caption);
-  }
 
-  .summary-value {
-    font-size: var(--type-heading);
-    font-weight: 800;
-  }
 
-  .summary-caption {
-    color: var(--faint-content);
-    font-size: var(--type-caption);
-  }
 
-  .summary-side {
-    margin-left: auto;
-    display: grid;
-    gap: 0.4rem;
-    justify-items: end;
-    text-align: right;
-  }
 
-  .refresh-button {
-    width: 2.6rem;
-    height: 2.6rem;
-    flex: 0 0 auto;
-    display: grid;
-    place-items: center;
-    border: var(--border) solid var(--soft-border);
-    border-radius: 50%;
-    background: transparent;
-    color: var(--color-base-content);
-    cursor: pointer;
-  }
 
-  .refresh-button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
 
-  .refresh-button :global(svg) {
-    width: 1.1rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
 
-  .refresh-button :global(svg.spinning) {
-    animation: spin 900ms linear infinite;
-  }
 
   .active-orders {
     margin-top: 1rem;
@@ -700,9 +517,10 @@
   }
 
   .active-order-banner {
-    padding: 0.9rem 1.1rem;
+    min-height: 3.5rem;
+    padding: 0.75rem clamp(0.75rem, 3vw, 1.1rem);
     display: grid;
-    grid-template-columns: auto 1fr auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.75rem;
     border: var(--border) solid var(--soft-border);
@@ -711,6 +529,23 @@
     color: var(--color-base-content);
     text-align: left;
     cursor: pointer;
+  }
+
+  .active-order-banner:hover {
+    border-color: var(--ui-ring);
+  }
+
+  .active-order-details {
+    display: grid;
+    min-width: 0;
+    gap: 0.35rem;
+  }
+
+  .active-order-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.55rem;
   }
 
   .active-order-type {
@@ -730,6 +565,14 @@
   .active-order-next {
     color: var(--soft-content);
     font-size: var(--type-caption);
+  }
+
+  .active-order-open {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: var(--type-caption);
+    font-weight: 650;
   }
 
   .active-order-banner :global(svg) {
@@ -819,9 +662,7 @@
     background: var(--color-base-100);
   }
 
-  .search-field:focus-within {
-    border-color: var(--color-primary);
-  }
+
 
   .search-field :global(svg) {
     width: 1.05rem;
@@ -909,27 +750,13 @@
     color: color-mix(in oklab, var(--color-base-content) 48%, transparent);
   }
 
-  .placeholder-glyph {
-    position: relative;
-    width: 1.9rem;
-    height: 1.4rem;
-    border: 1.5px solid currentColor;
-    border-radius: 0.3rem;
-    opacity: 0.7;
-  }
 
-  .placeholder-label {
-    position: absolute;
-    right: 0.4rem;
-    bottom: 0.3rem;
-    font-weight: 650;
-    font-size: 0.65rem;
-  }
 
   .item-placeholder {
     width: 5.4rem;
-    height: 6rem;
+    aspect-ratio: 1;
   }
+  .item-placeholder :global(.product-image) { position: absolute; inset: 0; height: 100%; object-fit: cover; }
 
   .unit-copy {
     min-width: 0;
@@ -1026,7 +853,6 @@
 
   .empty-state h2 {
     margin: 0.4rem 0 0;
-    font-size: var(--type-heading);
   }
 
   .empty-state p {
@@ -1050,16 +876,9 @@
     to { transform: rotate(360deg); }
   }
 
-  :global(button:focus-visible),
-  :global(input:focus-visible) {
-    outline: 3px solid color-mix(in oklab, var(--color-primary) 45%, transparent);
-    outline-offset: 3px;
-  }
+
 
   @media (max-width: 720px) {
-    .app-header {
-      padding: 0 1rem;
-    }
 
     .dashboard-shell {
       width: calc(100% - 2rem);
@@ -1069,12 +888,6 @@
       flex-wrap: wrap;
     }
 
-    .summary-side {
-      margin-left: 0;
-      align-items: flex-start;
-      justify-items: start;
-      text-align: left;
-    }
 
     .action-row {
       grid-template-columns: 1fr;
@@ -1084,14 +897,6 @@
       grid-template-columns: 1fr;
     }
 
-    .active-order-banner {
-      grid-template-columns: auto 1fr;
-      grid-template-rows: auto auto;
-    }
-
-    .active-order-next {
-      grid-column: 1 / -1;
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1103,4 +908,5 @@
 
 
 
+}
 </style>

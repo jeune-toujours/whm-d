@@ -3,7 +3,10 @@ dist/
 .vercel/
 .env
 .env.*
+s3.env
 !.env.example
 *.local
 *.log
 .DS_Store
+.next/
+*.tsbuildinfo

@@ -1,0 +1,30 @@
+import { DomainError } from './domain'
+
+export function siteSettings() {
+  const documentURLs = {
+    'user-agreement': process.env.PUBLIC_USER_AGREEMENT_URL,
+    'privacy-policy': process.env.PUBLIC_PRIVACY_POLICY_URL,
+    'service-agreement': process.env.PUBLIC_SERVICE_AGREEMENT_URL,
+  }
+  const documents: Record<string, string> = {}
+  for (const [slug, value] of Object.entries(documentURLs)) {
+    if (!value) continue
+    try {
+      const url = new URL(value)
+      if (url.protocol === 'https:' && !url.username && !url.password) documents[slug] = url.href
+    } catch { /* Leave unavailable until an approved HTTPS URL is set. */ }
+  }
+  return {
+    production: process.env.APP_ENV === 'production',
+    documents,
+    documentsReady: Object.keys(documents).length === Object.keys(documentURLs).length,
+  }
+}
+
+export function requirePublishedDocuments() {
+  const settings = siteSettings()
+  if (settings.production && !settings.documentsReady) {
+    throw new DomainError(503, 'DOCUMENTS_NOT_CONFIGURED', 'Оформление будет доступно после публикации документов.')
+  }
+  return settings.documents
+}

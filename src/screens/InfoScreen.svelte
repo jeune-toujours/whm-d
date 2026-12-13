@@ -2,7 +2,7 @@
   import AppHeader from '../components/AppHeader.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
   import ProductImage from '../components/ProductImage.svelte';
-  let { title = 'Документ', description = 'Информация пока недоступна в демонстрационном контуре.', initialTheme = 'bumblebee', live = false, image, homeHref, onBack = () => {} } = $props();
+  let { title = 'Документ', description = 'Информация пока недоступна в демонстрационном контуре.', initialTheme = 'bumblebee', live = false, production = false, documentURL, image, homeHref, onBack = () => {} } = $props();
 </script>
 
 <svelte:head><title>{title} · Клиентский интерфейс</title></svelte:head>
@@ -10,7 +10,10 @@
   <AppHeader theme={initialTheme} {onBack} {homeHref} />
   <main class="content" class:illustrated={image}>
     {#if image}<div class="error-art"><ProductImage slot={initialTheme === 'halloween' ? `${image}-dark` : image} eager /></div>{/if}
-    <span>{live ? 'ТЕСТОВЫЙ КОНТУР' : 'ДЕМО-КОНТУР'}</span><h1>{title}</h1><p>{description}</p><button data-slot="button" class="primary {buttonVariants()}" type="button" onclick={onBack}>Вернуться назад</button>
+    {#if !production}<span>{live ? 'ТЕСТОВЫЙ КОНТУР' : 'ДЕМО-КОНТУР'}</span>{/if}
+    <h1>{title}</h1>
+    {#if documentURL}<p><a href={documentURL} target="_blank" rel="noopener noreferrer">Открыть документ</a></p>{:else}<p>{description}</p>{/if}
+    <button data-slot="button" class="primary {buttonVariants()}" type="button" onclick={onBack}>Вернуться назад</button>
   </main>
 </div>
 <style>

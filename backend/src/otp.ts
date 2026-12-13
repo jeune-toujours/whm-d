@@ -5,6 +5,7 @@ import { normalizePhone, DomainError, text } from './domain'
 import { endpoint, body, json, transaction, clientUser } from './http'
 import { userOf } from './access'
 import { simulationsEnabled } from './simulations'
+import { requirePublishedDocuments } from './site-settings'
 import { otpSmsProvider } from './sms'
 
 export const digest = (value: string) => createHmac('sha256', process.env.PAYLOAD_SECRET!).update(value).digest('hex')
@@ -34,6 +35,7 @@ async function requestCode(req: PayloadRequest, phone: string, phoneKey: string)
 
 export const authEndpoints = [
   endpoint('/auth/request-otp', 'post', async req => {
+    requirePublishedDocuments()
     const data = await body(req), phone = normalizePhone(data.phone), phoneKey = digest(`phone:${phone}`)
     return json(await requestCode(req, phone, phoneKey))
   }),

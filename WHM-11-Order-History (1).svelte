@@ -767,14 +767,14 @@
             </div>
           </div>
           <dl class="info-grid">
-            <div><dt>Плановое время</dt><dd>{selectedOrder.plannedAt}</dd></div>
+            <div><dt>Плановое время</dt><dd>{selectedOrder.plannedAt || 'Согласуется с сотрудником'}</dd></div>
             <div><dt>Фактическое время</dt><dd>{selectedOrder.actualAt || 'Передача не состоялась'}</dd></div>
             <div><dt>{selectedOrder.method === 'courier' ? 'Адрес' : 'Место выдачи'}</dt><dd>{selectedOrder.address}</dd></div>
-            <div><dt>Поездки</dt><dd>{selectedOrder.trips}</dd></div>
+            {#if selectedOrder.simulation !== false}<div><dt>Поездки</dt><dd>{selectedOrder.trips}</dd></div>{/if}
           </dl>
         </article>
 
-        <article class="detail-section finance-section">
+        {#if selectedOrder.simulation !== false}<article class="detail-section finance-section">
           <div class="section-heading-row">
             <div>
               <h2>Оплата</h2>
@@ -824,7 +824,7 @@
               {live ? "Тестовая квитанция" : "Открыть документ оплаты"}
             </button>
           {/if}
-        </article>
+        </article>{/if}
 
         {#if selectedOrder.relatedOrderIds.length > 0 || selectedOrder.sourceOrderId}
           <article class="detail-section">

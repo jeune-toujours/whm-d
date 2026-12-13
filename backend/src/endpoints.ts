@@ -7,8 +7,10 @@ import { inventoryEndpoints } from './inventory'
 import { problemEndpoints } from './problems'
 import { addressSuggestionsEndpoint } from './address-suggestions'
 import { productImagesEndpoint } from './product-images'
+import { siteSettings } from './site-settings'
 
 export const endpoints = [
+  endpoint('/v1/site-settings', 'get', async () => json({ ok: true, settings: siteSettings() })),
   productImagesEndpoint,
   addressSuggestionsEndpoint,
   ...problemEndpoints,

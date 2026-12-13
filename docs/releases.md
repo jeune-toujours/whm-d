@@ -1,13 +1,11 @@
 # Релизы WHM через GitHub и Coolify
 
-Оба домена пока используются для разработки. Ветки обозначают ступени релиза, финальные production-домены будут перенесены отдельно.
-
 | Ветка | Окружение | Домен |
 |---|---|---|
 | `develop` | staging | https://test-whm.pikman.studio |
-| `main` | production | https://whm.pikman.studio |
+| `main` | production | https://hivebox.pro |
 
-Идентификаторы ресурсов: `infra/coolify/environments.json`. Coolify 4.3.23 на VM `ada`. GitHub App уже подключена к `jeune-toujours/whm-d`; отдельный staging frontend подключён к `develop`. Секреты остаются вне Git.
+Идентификаторы ресурсов: `infra/coolify/environments.json`. Coolify работает на VM `ada`. GitHub App подключена к `jeune-toujours/whm-d`. Для `hivebox.pro` используются отдельные приложения клиента и API. Секреты остаются вне Git.
 
 ## Работа агента
 
@@ -15,7 +13,7 @@
 2. Создать рабочую ветку и PR в `develop`. Проверить `client` и `backend` в GitHub Actions.
 3. После проверок merge в `develop` вызывает GitHub App → Coolify staging.
 4. Проверить **finished** статус deployment, HTTPS, `/health` и `/release.json` с SHA коммита. Один ответ `queued` не означает успешный релиз.
-5. Для продвижения создать PR `develop` → `main`. После проверки staging и CI merge публикует `main`.
+5. Для продвижения создать PR `develop` → `main`. После проверки staging и CI опубликовать оба приложения production из проверенного коммита `main` и сверить их SHA.
 6. Для отката использовать предыдущий образ Coolify или revert-коммит. Образ приложения не откатывает PostgreSQL. Не делать автоматический `migrate:down` с пользовательскими данными.
 
 GitHub App запускает deploy непосредственно на push. CI проверяет PR; обязательность проверок при merge требует branch protection. Не считать push в защищённую ветку альтернативой проверкам.
@@ -59,8 +57,14 @@ ssh -F C:/Users/pashr/.ssh/config whm
 
 Сертификат и инструкции: [Selectel PostgreSQL](https://docs.selectel.ru/managed-databases/postgresql/connect-to-cluster/). Поведение SSL URL: [node-postgres](https://node-postgres.com/features/ssl).
 
-## Текущее состояние
+## Первый запуск Hivebox
 
-Первый frontend релиз на `main` выполнен владельцем. Staging frontend уже развёрнут из `develop`. Создан отдельный staging backend; PostgreSQL Selectel проверен через TLS, S3 доступен. Статус конкретного backend deployment проверять через `scripts/coolify.py status staging` и `/api/ready`; эта документация не заменяет проверку завершённого релиза. Клиент staging работает с WHM API. Архивные клиентские сценарии и границы симуляции описаны в [сверке](archive-alignment.md). Исторический demo доступен только в отдельной сборке `VITE_DEMO_MODE=true`.
+1. Поместить секреты в `/home/pavel/.config/whm/production.env` с правами `600`. Нужны `DATABASE_URL`, `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `SMSGOROD` и `BOOTSTRAP_ADMIN_EMAIL`. Для почты задать `SMTP_SELECTEL_USER`, `SMTP_SELECTEL_PASSWORD`, `SMTP_SELECTEL_FROM`, `DEVELOPER_EMAIL`, для подсказок адресов — `DADATA_API_KEY`. Указать утверждённые HTTPS-ссылки в `PUBLIC_USER_AGREEMENT_URL`, `PUBLIC_PRIVACY_POLICY_URL`, `PUBLIC_SERVICE_AGREEMENT_URL`.
+2. Проверить, что база PostgreSQL пуста и изолирована от staging, а S3 credentials выделены для production. Включить TLS с CA Selectel и задать отдельный `PAYLOAD_SECRET`. Задать одноразовый `BOOTSTRAP_ADMIN_PASSWORD` для первого развёртывания. Миграция создаст первого администратора после установки схемы. Сразу после создания убрать bootstrap-пароль из переменных приложения.
+3. Использовать `APP_ENV=production`, `DATABASE_PUSH=false`, `SIMULATE_INTEGRATIONS=false`, `SEED_STAGING=false`. Для frontend задать `VITE_DEMO_MODE=false`, `VITE_API_URL=/api`. Установить `APP_URL` и `CLIENT_URL` на `https://hivebox.pro`.
+4. Заполнить действующий склад, ячейки, утверждённые тарифы хранения и служебные аккаунты. В production заявки поступают без платёжной транзакции. Время передачи и условия курьерского выезда согласовывает сотрудник. Точные цены берутся из действующих тарифов, тестовые позиции исключаются.
+5. На DNS Cloudflare направить `hivebox.pro` на production VM. Задать клиенту корень домена, API — `/api`, `/admin`, `/_next` без обрезки префиксов. Дождаться HTTPS и проверить `/health`, `/release.json`, `/api/health`, `/api/ready`, авторизацию по SMS и создание заявки до складской очереди.
+
+Тестовые сценарии и границы симуляции описаны в [сверке](archive-alignment.md). Исторический demo доступен в отдельной сборке `VITE_DEMO_MODE=true`.
 
 [Coolify GitHub App](https://coolify.io/docs/applications/sources/github/overview), [routing](https://coolify.io/docs/core/networking/domains), [deployment API](https://coolify.io/docs/api/endpoints/deployments/deploy-by-tag-or-uuid).

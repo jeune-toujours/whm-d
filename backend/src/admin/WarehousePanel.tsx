@@ -93,7 +93,9 @@ export function WarehousePanel({ mode }: { mode: Mode }) {
         <div className="inventory-toolbar"><h2>{opened.order.number}</h2><Button onClick={closeItem}>Закрыть карточку</Button></div>
         <ItemOperation key={opened.item.id} mode={mode} order={opened.order} item={opened.item} cells={data.cells} busy={loading} perform={perform} refresh={load} />
       </section>}
-    </> : mode === 'support' ? (data?.tickets || []).map((ticket: any) => <Ticket key={ticket.id} ticket={ticket} busy={loading} perform={perform} />) : orders.map((order: any) => <section key={order.id} className="whm-order"><h2>{order.number} · {order.statusLabel}</h2><p>{order.clientName || 'Клиент'} · {order.fulfillment === 'courier' ? 'Курьер' : 'Самостоятельная передача'} · {order.slot || 'Время не согласовано'}</p><p>{order.address}</p>
+    </> : mode === 'support' ? (data?.tickets || []).map((ticket: any) => <Ticket key={ticket.id} ticket={ticket} busy={loading} perform={perform} />) : orders.map((order: any) => <section key={order.id} className="whm-order"><h2>{order.number} · {order.statusLabel}</h2><p>{order.clientName || 'Клиент'} · {order.fulfillment === 'courier' ? 'Курьер' : 'Самостоятельная передача'} · {order.visitWindow || 'Время не согласовано'}</p><p>{order.address}</p>
+      {order.contact && <p>Связаться с клиентом · <a href={`tel:${order.contact}`}>{order.contact}</a></p>}
+      {order.handoffComment && <p>{order.handoffComment}</p>}
       {mode === 'return' ? <Handover order={order} busy={loading} perform={perform} /> : order.items.map((item: any) => {
         const actual = itemsById.get(item.id)
         if (!actual || actual.status !== itemStage[mode]) return null

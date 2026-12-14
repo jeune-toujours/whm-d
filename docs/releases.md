@@ -73,6 +73,8 @@ ssh -F C:/Users/pashr/.ssh/config whm
 
 При `WHM_PUBLIC_ALPHA=true` и выключенном `WHM_PRIVATE_PILOT` клиентские заявки направляются только на виртуальный склад из `WHM_ALPHA_WAREHOUSE_ID`. Для SMS-входа и тестовых заявок указать рабочую публичную политику `PUBLIC_PRIVACY_POLICY_URL`. Заявки поступают в складскую очередь без платежа. Склад видит отметку о тестовой заявке. Для реального клиентского запуска выключить `WHM_PUBLIC_ALPHA`, указать рабочий склад и опубликовать документы оказания услуг.
 
+Для тестового входа без SMS задайте в runtime API `WHM_ALPHA_TEST_PHONE` в формате `+7000` и семь цифр. В открытой альфе администратор получает номер и одноразовый код на главной странице админки в блоке «Тестовый вход». В клиентском приложении выберите «Войти», введите номер и код. Код действует пять минут. Для отключения удалите переменную и перезапустите API.
+
 Тестовые сценарии и границы симуляции описаны в [сверке](archive-alignment.md). Исторический demo доступен в отдельной сборке `VITE_DEMO_MODE=true`.
 
 [Coolify GitHub App](https://coolify.io/docs/applications/sources/github/overview), [routing](https://coolify.io/docs/core/networking/domains), [deployment API](https://coolify.io/docs/api/endpoints/deployments/deploy-by-tag-or-uuid).

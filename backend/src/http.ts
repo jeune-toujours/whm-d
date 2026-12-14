@@ -3,11 +3,14 @@ import { sql } from '@payloadcms/db-postgres'
 import type { PostgresAdapter } from '@payloadcms/db-postgres'
 import { DomainError } from './domain'
 import { hasRole, userOf } from './access'
+import { alphaTestPhone, isTestNumber } from './site-settings'
 
 export const json = (data: unknown, status = 200, extra: Record<string, string> = {}) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...extra } })
 export function clientUser(req: PayloadRequest) {
   const user = userOf(req)
-  if (!user || user.active === false) throw new DomainError(401, 'UNAUTHENTICATED', 'Войдите в аккаунт.')
+  if (!user || user.active === false || (isTestNumber(user.phone || '') && user.phone !== alphaTestPhone())) {
+    throw new DomainError(401, 'UNAUTHENTICATED', 'Войдите в аккаунт.')
+  }
   if (user.role !== 'client') throw new DomainError(403, 'CLIENT_ONLY', 'Используйте рабочий кабинет сотрудника.')
   return user
 }

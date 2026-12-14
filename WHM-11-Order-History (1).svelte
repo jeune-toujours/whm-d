@@ -774,7 +774,14 @@
           </dl>
         </article>
 
-        {#if selectedOrder.simulation !== false}<article class="detail-section finance-section">
+        {#if selectedOrder.publicAlpha && selectedOrder.financial.simulationReceipt}<article class="detail-section finance-section">
+          <div class="section-heading-row"><div><h2>Тестовая оплата</h2><p>Деньги не списывались.</p></div></div>
+          <div class="finance-total"><span>Сумма в симуляторе</span><strong>{formatMoney(selectedOrder.financial.paid)}</strong></div>
+          <button data-slot="button" class="secondary-button receipt-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={() => openReceipt(selectedOrder)}>
+            <FileText aria-hidden="true" />Тестовая квитанция
+          </button>
+        </article>
+        {:else if selectedOrder.simulation !== false}<article class="detail-section finance-section">
           <div class="section-heading-row">
             <div>
               <h2>Оплата</h2>
@@ -1038,7 +1045,9 @@
 
                       <div class="card-footer">
                         <div class="payment-summary">
-                          {#if order.type === 'intake' && order.financial.storage > 0}
+                          {#if order.publicAlpha}
+                            <span>{order.financial.simulationReceipt ? 'Тестовая оплата' : 'Тестовая заявка'}{#if order.financial.paid > 0} <strong>{formatMoney(order.financial.paid)}</strong>{/if}</span>
+                          {:else if order.type === 'intake' && order.financial.storage > 0}
                             <span>Хранение <strong>{formatMoney(order.financial.storage)}</strong></span>
                             <span>Разово <strong>{formatMoney(order.financial.paid - order.financial.storage)}</strong></span>
                           {:else}

@@ -91,9 +91,11 @@ export function WarehousePanel({ mode }: { mode: Mode }) {
         openID={openedID ?? null} onOpen={openItem} refresh={load} />
       {opened && <section id={detailID} ref={detail} tabIndex={-1} className="whm-order whm-queue-detail" aria-label={`Заявка ${opened.order.number}, ${opened.item.title}`}>
         <div className="inventory-toolbar"><h2>{opened.order.number}</h2><Button onClick={closeItem}>Закрыть карточку</Button></div>
+        {opened.order.publicAlpha && <p>Тестовая заявка открытой альфы. Реальная передача не назначена.</p>}
         <ItemOperation key={opened.item.id} mode={mode} order={opened.order} item={opened.item} cells={data.cells} busy={loading} perform={perform} refresh={load} />
       </section>}
     </> : mode === 'support' ? (data?.tickets || []).map((ticket: any) => <Ticket key={ticket.id} ticket={ticket} busy={loading} perform={perform} />) : orders.map((order: any) => <section key={order.id} className="whm-order"><h2>{order.number} · {order.statusLabel}</h2><p>{order.clientName || 'Клиент'} · {order.fulfillment === 'courier' ? 'Курьер' : 'Самостоятельная передача'} · {order.visitWindow || 'Время не согласовано'}</p><p>{order.address}</p>
+      {order.publicAlpha && <p>Тестовая заявка открытой альфы. Реальная передача не назначена.</p>}
       {order.contact && <p>Связаться с клиентом · <a href={`tel:${order.contact}`}>{order.contact}</a></p>}
       {order.handoffComment && <p>{order.handoffComment}</p>}
       {mode === 'return' ? <Handover order={order} busy={loading} perform={perform} /> : order.items.map((item: any) => {

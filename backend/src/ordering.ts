@@ -3,7 +3,7 @@ import type { PayloadRequest } from 'payload'
 import { DomainError, relationID, text, normalizePhone } from './domain'
 import { addressSuggestionsEnabled } from './address-suggestions'
 import { simulationsEnabled } from './simulations'
-import { requirePublishedDocuments } from './site-settings'
+import { publicAlphaEnabled, requirePublishedDocuments } from './site-settings'
 
 // Prices below are staging fixtures from the archived wizard, never production rules.
 export const testOptions = [
@@ -35,7 +35,9 @@ export async function checkoutConfiguration(req: PayloadRequest) {
   if (!simulation && process.env.APP_ENV !== 'production') throw new DomainError(503, 'LOGISTICS_NOT_CONFIGURED', 'Тарифы логистики ещё не настроены.')
   const warehouses = await req.payload.find({ collection: 'warehouses', req, overrideAccess: true, depth: 0, limit: 20, where: { active: { equals: true } } })
   if (!simulation) {
-    return { simulation, addressSuggestions: addressSuggestionsEnabled(), dates: [], slots: [], addresses: [], options: [], insuranceRate: 0, insuranceMinPremium: 0, turnkeyFee: 0, courierFee: 0, returnFee: 0, extraTripFee: 0, itemsPerTrip: 1, warehouses: warehouses.docs.filter(w => w.address?.trim()).map(w => ({ id: w.id, name: w.name, title: w.name, address: w.address!, hours: '' })) }
+    const alphaWarehouseID = process.env.WHM_ALPHA_WAREHOUSE_ID
+    const available = warehouses.docs.filter(w => w.address?.trim() && (!publicAlphaEnabled() || w.id === alphaWarehouseID))
+    return { simulation, addressSuggestions: addressSuggestionsEnabled(), dates: [], slots: [], addresses: [], options: [], insuranceRate: 0, insuranceMinPremium: 0, turnkeyFee: 0, courierFee: 0, returnFee: 0, extraTripFee: 0, itemsPerTrip: 1, warehouses: available.map(w => ({ id: w.id, name: w.name, title: w.name, address: w.address!, hours: '' })) }
   }
   const dates = Array.from({ length: 14 }, (_, index) => {
     const date = new Date(); date.setUTCDate(date.getUTCDate() + index + 2)
@@ -117,7 +119,7 @@ export async function quoteOrder(req: PayloadRequest, kind: 'intake' | 'return',
   const deliveryPrice = kind === 'intake' ? service === 'turnkey' ? config.turnkeyFee : data.fulfillment === 'courier' ? config.courierFee : 0 : data.fulfillment === 'courier' ? config.returnFee + (trips - 1) * config.extraTripFee : 0
   const once = deliveryPrice + services.filter(s => s.kind === 'once').reduce((n, s) => n + s.price, 0)
   const input = { items: lines.map(l => ({ tariffID: l.tariffID, quantity: l.quantity, description: l.description })), itemIDs: units.map(i => i.id), service, fulfillment: logistics.fulfillment, warehouseID: warehouse.id, address, date, slot, phone, apartment: logistics.apartment, intercom: logistics.intercom, entrance: logistics.entrance, floor: logistics.floor, comment: logistics.comment, options: services.filter(s => s.id !== 'insurance').map(s => s.id), insuranceValue: declaredValue }
-  const quote = { kind, input, lines, units, services, logistics, quantity, trips, monthly, once, amount: monthly + once, currentMonthly, futureMonthly: kind === 'return' ? Math.max(0, currentMonthly - selectedMonthly) : currentMonthly + monthly, deliveryPrice, subtype: units.length === current.docs.length ? 'full' : 'partial', simulation: config.simulation, ...(documents ? { documents } : {}) }
+  const quote = { kind, input, lines, units, services, logistics, quantity, trips, monthly, once, amount: monthly + once, currentMonthly, futureMonthly: kind === 'return' ? Math.max(0, currentMonthly - selectedMonthly) : currentMonthly + monthly, deliveryPrice, subtype: units.length === current.docs.length ? 'full' : 'partial', simulation: config.simulation, ...(documents ? { documents } : {}), ...(publicAlphaEnabled() ? { publicAlpha: true } : {}) }
   return { ...quote, hash: fingerprint(quote) }
 }
 export async function commitQuotedOrder(req: PayloadRequest, quote: any, key: string, requestHash: string, paymentID?: string) {

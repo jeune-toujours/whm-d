@@ -106,18 +106,22 @@
   async function verified(code, phone) { return safe(async () => { const r = await api('/auth/verify-otp', { phone, code }); authenticated = true; await refresh(); return r; }); }
   async function authComplete() { const r = await safe(refresh); if (r.ok !== false) navigate('home'); }
   async function quoteWizard(kind, value) { return safe(() => api(kind === 'intake' ? '/v1/intake/quote' : '/v1/returns/quote', kind === 'intake' ? intakeInput(value) : returnInput(value))); }
+  async function simulateCheckout(kind, input, quoteHash, key) {
+    const checkout = await api('/v1/checkouts', { kind, input, quoteHash }, 'POST', key);
+    const result = await new Promise(resolve => { paymentDialog = { id: checkout.payment.id, resolve, status: checkout.payment.status }; });
+    if (!result.ok) return result;
+    return { ok: true, order: (await api(`/v1/orders/${result.payment.orderID}`)).order };
+  }
   async function createWizard(kind, value) {
     return safe(async () => {
       const input = kind === 'intake' ? intakeInput(value) : returnInput(value), key = await operationKey(value.operationKey, input);
       const result = await quoteWizard(kind, value); if (result.ok === false) return result;
       if (value.quoteHash && value.quoteHash !== result.quote.hash) return { ok:false, message:'Стоимость или состав изменились. Вернитесь к проверке заявки.' };
-      let order;
-      if (result.quote.amount > 0) {
-        const checkout = await api('/v1/checkouts', { kind,input,quoteHash:result.quote.hash }, 'POST',key);
-        const paid = await new Promise(resolve => { paymentDialog = { id:checkout.payment.id, resolve, status:checkout.payment.status }; });
-        if (paid.ok === false) return paid;
-        order = (await api(`/v1/orders/${paid.payment.orderID}`)).order;
-      } else order = (await api(kind === 'intake' ? '/v1/intake' : '/v1/returns', { ...input,quoteHash:result.quote.hash }, 'POST',key)).order;
+      const placement = result.quote.amount > 0
+        ? await simulateCheckout(kind, input, result.quote.hash, key)
+        : await api(kind === 'intake' ? '/v1/intake' : '/v1/returns', { ...input,quoteHash:result.quote.hash }, 'POST',key);
+      if (placement.ok === false) return placement;
+      const { order } = placement;
       await refresh(); return { ok:true, orderId:order.id, orderNumber:order.number };
     });
   }
@@ -138,9 +142,14 @@
   async function pauseSubscription() { return safe(async () => { const r = await api('/v1/subscription/pause', {}); await refresh(); return r; }); }
   async function logout() { const r = await safe(() => api('/auth/logout', {})); if (r.ok === false) error = r.message; else { authenticated = false; data = { units:[], orders:[], activeOrders:[], profile:{}, tariffs:[], warehouses:[], tickets:[] }; navigate('signin'); } }
   async function loadOrder() { const r = await api(`/v1/orders/${routeID}`); data.orders = data.orders.map(o => o.id === r.order.id ? r.order : o); return displayedOrder(r.order); }
-  async function sendProductionRequest(path, input, key) {
+  async function sendProductionRequest(kind, path, input, key, amount) {
     return safe(async () => {
-      const result = await api(path, input, 'POST', await operationKey(key, input));
+      const operation = await operationKey(key, input);
+      const { quoteHash, ...details } = input;
+      const result = site.publicAlpha && amount > 0
+        ? await simulateCheckout(kind, details, quoteHash, operation)
+        : await api(path, input, 'POST', operation);
+      if (result.ok === false) return result;
       if (!data.orders.some(order => order.id === result.order.id)) data.orders = [result.order, ...data.orders];
       await safe(refresh);
       return result;
@@ -159,6 +168,7 @@
 
 <div class="client-layout">
 {#if site?.privatePilot}<div class:dark={theme === 'halloween'} class="live-banner" role="region" aria-label="Закрытая проверка"><span>Закрытая проверка · Онлайн-оплата отключена</span></div>{/if}
+{#if site?.publicAlpha}<div class:dark={theme === 'halloween'} class="live-banner" role="region" aria-label="Открытая альфа"><span>Открытая альфа · Виртуальный склад и тестовая оплата</span></div>{/if}
 {#if site && !production}<div class:dark={theme === 'halloween'} class="live-banner" role="region" aria-label="Тестовая среда"><span>Тестовый контур · Оплата и логистика симулируются</span></div>{/if}
 {#if paymentDialog}<PaymentDialog><Checkout id={paymentDialog.id} initialTheme={theme} embedded={true} onBack={cancelPayment} onComplete={finishPayment}/></PaymentDialog>{/if}
 {#if error}<div class="connection-error" role="alert">{error}<button onclick={() => void (site ? safe(refresh) : start())}>Повторить</button></div>{/if}
@@ -167,13 +177,13 @@
   {#key root === 'history' ? 'history' : route}
     {#if documentPage}<InfoScreen initialTheme={theme} homeHref={authenticated ? '#/home' : '#/signin'} live={true} {production} title={documentPage.title} documentURL={site.documents[documentPage.slug]} description="Документ готовится к публикации." onBack={() => navigate(documentBackRoute || (authenticated ? 'home' : 'signin'))} />
     {:else if root === 'info'}<InfoScreen initialTheme={theme} homeHref={authenticated ? '#/home' : '#/signin'} live={true} {production} title={info.title} description={info.description} onBack={() => navigate(info.back)} />
-    {:else if !authenticated || root === 'signin'}<Auth initialTheme={theme} otpLength={6} simulation={!production} accountAvailable={!production || site.privatePilot || site.documentsReady} onCheckSession={() => ({ active:authenticated, biometricEnabled:false })} onRequestOtp={phone => safe(() => api('/auth/request-otp', { phone }))} onVerifyOtp={verified} onSaveProfile={saveProfile} onComplete={authComplete} />
+    {:else if !authenticated || root === 'signin'}<Auth initialTheme={theme} otpLength={6} simulation={!production} accountAvailable={!production || site.privatePilot || site.documentsReady} privacyURL={site.documents['privacy-policy']} onCheckSession={() => ({ active:authenticated, biometricEnabled:false })} onRequestOtp={phone => safe(() => api('/auth/request-otp', { phone }))} onVerifyOtp={verified} onSaveProfile={saveProfile} onComplete={authComplete} />
     {:else if production && checkoutConfig && (root === 'intake' || root === 'return')}
       {@const path = root === 'intake' ? '/v1/intake' : '/v1/returns'}
       <ProductionRequest kind={root} {theme} catalog={data.tariffs.filter(t => t.kind === 'storage')} units={data.units} selectedIDs={chosen}
-        warehouses={checkoutConfig.warehouses} phone={data.profile.phone} documents={site.documents} privatePilot={site.privatePilot}
+        warehouses={checkoutConfig.warehouses} phone={data.profile.phone} documents={site.documents} privatePilot={site.privatePilot} publicAlpha={site.publicAlpha}
         suggestAddress={checkoutConfig.addressSuggestions ? suggestAddress : undefined}
-        onQuote={input => safe(() => api(path + '/quote', input))} onSend={(input,key) => sendProductionRequest(path,input,key)}
+        onQuote={input => safe(() => api(path + '/quote', input))} onSend={(input,key,amount) => sendProductionRequest(root,path,input,key,amount)}
         onBack={() => navigate('home')} onSupport={() => openSupport()} onOpen={openOrder} />
     {:else if production && ['checkout','payments','subscription'].includes(root)}
       <InfoScreen initialTheme={theme} live={true} {production} title="Онлайн-оплата недоступна" description="Условия оплаты согласует сотрудник." onBack={() => navigate('profile')} />

@@ -6,7 +6,7 @@ import { Button } from './ui/Button'
 
 export type QueueRow = {
   item: { id: string; title: string; internalID: string; barcode: string; statusLabel: string }
-  order: { id: string; number: string; clientName: string; visitWindow: string }
+  order: { id: string; number: string; clientName: string; visitWindow: string; publicAlpha?: boolean }
 }
 
 const selectionLimit = 50
@@ -74,7 +74,7 @@ export function WarehouseQueueTable({ rows, canArchive, busy, detailID, openID, 
             disabled={busy || (!selection.has(item.id) && selected.length >= selectionLimit)}
             onChange={e => toggleSelection([item.id], e.target.checked)} /></td>}
           <th scope="row"><strong>{item.title}</strong><small translate="no">{item.internalID}{item.barcode && ` · ${item.barcode}`}</small></th>
-          <td><span translate="no">{order.number}</span>{order.visitWindow && <small>{order.visitWindow}</small>}</td>
+          <td><span translate="no">{order.number}</span>{order.publicAlpha && <small>Тестовая заявка</small>}{order.visitWindow && <small>{order.visitWindow}</small>}</td>
           <td>{order.clientName || 'Клиент'}</td><td>{item.statusLabel}</td>
           <td><Button id={`queue-open-${item.id}`} aria-label={`Открыть ${item.internalID}`}
             aria-controls={openID === item.id ? detailID : undefined} aria-expanded={openID === item.id}

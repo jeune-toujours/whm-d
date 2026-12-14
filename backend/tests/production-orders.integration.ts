@@ -5,9 +5,10 @@ import { createLocalReq, getPayload } from 'payload'
 import config from '../src/payload.config'
 import { paymentEndpoints } from '../src/payments'
 import { workflowEndpoints } from '../src/workflows'
+import { checkoutConfiguration } from '../src/ordering'
 import type { User } from '../src/payload-types'
 
-test('private pilot intake reaches the warehouse without payment and can be returned', { timeout: 120_000 }, async ({ mock }) => {
+test('manual pilot and public alpha wizard both reach the warehouse and can be returned', { timeout: 120_000 }, async ({ mock }) => {
   const origin = process.env.APP_URL || 'http://localhost:3000'
   mock.property(process, 'env', {
     ...process.env,
@@ -75,22 +76,60 @@ test('private pilot intake reaches the warehouse without payment and can be retu
     process.env.WHM_ALPHA_WAREHOUSE_ID = warehouse.id
     assert.equal((await call('/v1/intake/quote', user, input)).data.code, 'DOCUMENTS_NOT_CONFIGURED')
     process.env.PUBLIC_PRIVACY_POLICY_URL = 'https://whm.invalid/privacy'
-    const alphaQuote = await call('/v1/intake/quote', user, input)
+    const other = await payload.create({ collection: 'warehouses', data: { name: prefix + '-other', address: 'Другой склад', active: true } })
+    const clientReq = await createLocalReq({ user: { ...user, collection: 'users' } }, payload)
+    const wizard = await checkoutConfiguration(clientReq)
+    assert.deepEqual(wizard.warehouses.map(w => w.id), [warehouse.id])
+    assert.equal(wizard.dates.length, 14)
+    assert.equal(wizard.slots.length, 6)
+    assert.deepEqual(wizard.options.map(o => o.id), ['photos', 'inventory', 'materials'])
+    assert.equal((await call('/v1/intake/quote', user, { ...input, warehouseID: other.id })).status, 400)
+    const courier = { ...input, fulfillment: 'courier', service: 'turnkey', phone: user.phone,
+      address: 'Москва, Тверская, 18', date: wizard.dates[0].id, slot: wizard.slots[1],
+      options: ['photos', 'materials'], insuranceValue: 50000 }
+    assert.equal((await call('/v1/intake/quote', user, { ...courier, slot: '' })).status, 400)
+    const alphaQuote = await call('/v1/intake/quote', user, courier)
     assert.equal(alphaQuote.status, 200, JSON.stringify(alphaQuote.data))
     assert.equal(alphaQuote.data.quote.publicAlpha, true)
-    assert.equal(alphaQuote.data.quote.simulation, false)
+    assert.equal(alphaQuote.data.quote.simulation, true)
+    assert.equal(alphaQuote.data.quote.monthly, 124 + 290)
+    assert.equal(alphaQuote.data.quote.once, 1490 + 390 + 990)
+    assert.equal(alphaQuote.data.quote.logistics.slot, courier.slot)
     assert.equal(alphaQuote.data.quote.logistics.warehouse.id, warehouse.id)
-    assert.equal((await call('/v1/payment-method/simulate', user, {})).status, 503)
-    const checkout = await call('/v1/checkouts', user, { kind: 'intake', input, quoteHash: alphaQuote.data.quote.hash })
-    assert.equal(checkout.status, 503, JSON.stringify(checkout.data))
-    const alphaInput = { ...input, quoteHash: alphaQuote.data.quote.hash }, alphaKey = randomUUID()
-    const placedInAlpha = await call('/v1/intake', user, alphaInput, undefined, alphaKey)
-    assert.equal(placedInAlpha.status, 200, JSON.stringify(placedInAlpha.data))
-    assert.equal(placedInAlpha.data.order.status, 'created')
-    assert.equal(placedInAlpha.data.order.paymentID, '')
-    const alphaOrder = await payload.findByID({ collection: 'orders', id: placedInAlpha.data.order.id })
+    assert.equal((await call('/v1/intake', user, { ...courier, quoteHash: alphaQuote.data.quote.hash })).status, 409)
+    assert.equal((await call('/v1/payment-method/simulate', user, {})).status, 200)
+    assert.equal((await call('/v1/payments', user, { tariffID: tariff.id })).status, 503)
+    const checkout = await call('/v1/checkouts', user, { kind: 'intake', input: courier, quoteHash: alphaQuote.data.quote.hash })
+    assert.equal(checkout.status, 200, JSON.stringify(checkout.data))
+    assert.equal(checkout.data.payment.provider, 'simulation')
+    const params = { id: checkout.data.payment.id }
+    const declined = await call('/v1/payments/:id/simulate', user, { result: 'failed' }, params)
+    assert.equal(declined.data.payment.status, 'failed')
+    const paid = await call('/v1/payments/:id/simulate', user, { result: 'paid' }, params)
+    assert.equal(paid.status, 200, JSON.stringify(paid.data))
+    assert.equal(paid.data.payment.status, 'paid')
+    assert.equal(paid.data.order.status, 'created')
+    const alphaOrder = await payload.findByID({ collection: 'orders', id: paid.data.order.id })
     assert.equal((alphaOrder.details as { publicAlpha?: boolean }).publicAlpha, true)
-    assert.equal((await call('/v1/intake', user, alphaInput, undefined, alphaKey)).data.order.id, alphaOrder.id)
-    assert.equal((await payload.count({ collection: 'payments', where: { owner: { equals: user.id } } })).totalDocs, 0)
+    assert.equal((await call('/v1/payments/:id/simulate', user, { result: 'paid' }, params)).data.payment.orderID, alphaOrder.id)
+    const alphaItem = paid.data.order.items[0].id
+    const scan = { itemID: alphaItem, barcode: prefix + '-alpha', evidence: [photo.id] }
+    assert.equal((await call('/v1/warehouse/orders/:id/receive', staff, scan, { id: alphaOrder.id })).status, 200)
+    const placement = { ...scan, orderID: alphaOrder.id, cellID: cell.id, cellBarcode: prefix }
+    assert.equal((await call('/v1/warehouse/place', staff, placement)).status, 200)
+    const delivery = { ...returnInput, itemIDs: [alphaItem], date: courier.date, slot: courier.slot, phone: user.phone }
+    const pickup = await call('/v1/returns/quote', user, { ...delivery, fulfillment: 'pickup' })
+    assert.equal(pickup.data.quote.amount, 0)
+    const quoteBack = await call('/v1/returns/quote', user, delivery)
+    assert.equal(quoteBack.data.quote.amount, 1490)
+    const checkoutBack = await call('/v1/checkouts', user, { kind: 'return', input: delivery, quoteHash: quoteBack.data.quote.hash })
+    assert.equal(checkoutBack.status, 200)
+    const returnParams = { id: checkoutBack.data.payment.id }
+    assert.equal((await call('/v1/payments/:id/simulate', user, { result: 'failed' }, returnParams)).status, 200)
+    assert.equal((await payload.findByID({ collection: 'storage-items', id: alphaItem })).status, 'stored')
+    const result = await call('/v1/payments/:id/simulate', user, { result: 'paid' }, returnParams)
+    assert.equal(result.status, 200, JSON.stringify(result.data))
+    assert.equal(result.data.order.publicAlpha, true)
+    assert.equal((await payload.findByID({ collection: 'storage-items', id: alphaItem })).status, 'reserved')
   } finally { await payload.destroy() }
 })

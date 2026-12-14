@@ -19,7 +19,7 @@
    * Цены в demo mode служат для проверки динамического расчёта.
    */
   let {
-    live = false, config = null, catalog = [], draftKey = '', initialTheme = 'bumblebee',
+    live = false, config = null, catalog = [], draftKey = '', initialTheme = 'bumblebee', alphaPrivacyURL = '',
     onCalculateOrder = async () => null, onOversizeRequest = async () => ({ ok: false }),
     suggestAddress,
     customerName = 'Александра',
@@ -903,9 +903,9 @@
 
         <div class="success-details">
           {#if deliveryMode === 'self'}
-            <h2>Ждём вас на складе</h2>
+            <h2>{alphaPrivacyURL ? 'Выбран виртуальный склад' : 'Ждём вас на складе'}</h2>
             <p>{warehouse.address}</p>
-            <p>{warehouse.hours}</p>
+            <p>{alphaPrivacyURL ? 'Привозить вещи не нужно.' : warehouse.hours}</p>
           {:else}
             <h2>{live ? 'Выбран тестовый визит' : 'Курьер приедет'} {selectedDate.short}</h2>
             <p>{selectedSlot}, {selectedAddress}</p>
@@ -1557,6 +1557,7 @@
                 </button>
               </article>
 
+              {#if !alphaPrivacyURL}
               <div class="route-actions">
                 <button type="button" data-slot="button" class="primary-button {buttonVariants()}" onclick={buildRoute}>
                   Построить маршрут
@@ -1565,10 +1566,10 @@
                   Сохранить в календарь
                 </button>
               </div>
-
+              {/if}
               <div class="info-note">
                 <CircleHelp aria-hidden="true" />
-                <p>QR-код заявки придёт на email после подтверждения.</p>
+                <p>{alphaPrivacyURL ? 'Это виртуальный склад. Привозить вещи не нужно.' : 'QR-код заявки придёт на email после подтверждения.'}</p>
               </div>
 
               <div class="sticky-bar">
@@ -1744,6 +1745,9 @@
                 <span class="custom-checkbox" aria-hidden="true">
                   <Check aria-hidden="true" />
                 </span>
+                {#if alphaPrivacyURL}
+                <span>Подтверждаю параметры тестовой заявки. <a href={alphaPrivacyURL} target="_blank" rel="noopener noreferrer">Политика конфиденциальности</a></span>
+                {:else}
                 <span>
                   Согласен с
                   <a href="#/info" onclick={(event) => { event.preventDefault(); event.stopPropagation(); onOpenTerms('storage'); }}>
@@ -1754,6 +1758,7 @@
                     публичной офертой
                   </a>
                 </span>
+                {/if}
               </label>
 
               <button

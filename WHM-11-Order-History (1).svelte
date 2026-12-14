@@ -767,14 +767,14 @@
             </div>
           </div>
           <dl class="info-grid">
-            <div><dt>Плановое время</dt><dd>{selectedOrder.plannedAt || 'Согласуется с сотрудником'}</dd></div>
+            <div><dt>Плановое время</dt><dd>{selectedOrder.plannedAt || (selectedOrder.publicAlpha ? 'Без записи' : 'Согласуется с сотрудником')}</dd></div>
             <div><dt>Фактическое время</dt><dd>{selectedOrder.actualAt || 'Передача не состоялась'}</dd></div>
             <div><dt>{selectedOrder.method === 'courier' ? 'Адрес' : 'Место выдачи'}</dt><dd>{selectedOrder.address}</dd></div>
             {#if selectedOrder.simulation !== false}<div><dt>Поездки</dt><dd>{selectedOrder.trips}</dd></div>{/if}
           </dl>
         </article>
 
-        {#if selectedOrder.publicAlpha && selectedOrder.financial.simulationReceipt}<article class="detail-section finance-section">
+        {#if selectedOrder.publicAlpha && selectedOrder.simulation === false && selectedOrder.financial.simulationReceipt}<article class="detail-section finance-section">
           <div class="section-heading-row"><div><h2>Тестовая оплата</h2><p>Деньги не списывались.</p></div></div>
           <div class="finance-total"><span>Сумма в симуляторе</span><strong>{formatMoney(selectedOrder.financial.paid)}</strong></div>
           <button data-slot="button" class="secondary-button receipt-button {buttonVariants({ variant: 'outline' })}" type="button" onclick={() => openReceipt(selectedOrder)}>
@@ -784,8 +784,8 @@
         {:else if selectedOrder.simulation !== false}<article class="detail-section finance-section">
           <div class="section-heading-row">
             <div>
-              <h2>Оплата</h2>
-              <p>Исторические суммы не пересчитываются</p>
+              <h2>{selectedOrder.publicAlpha ? 'Тестовая оплата' : 'Оплата'}</h2>
+              <p>{selectedOrder.publicAlpha ? 'Деньги не списывались.' : 'Исторические суммы не пересчитываются'}</p>
             </div>
           </div>
           <div class="finance-groups">
@@ -1045,9 +1045,9 @@
 
                       <div class="card-footer">
                         <div class="payment-summary">
-                          {#if order.publicAlpha}
+                          {#if order.publicAlpha && order.simulation === false}
                             <span>{order.financial.simulationReceipt ? 'Тестовая оплата' : 'Тестовая заявка'}{#if order.financial.paid > 0} <strong>{formatMoney(order.financial.paid)}</strong>{/if}</span>
-                          {:else if order.type === 'intake' && order.financial.storage > 0}
+                          {:else if order.type === 'intake' && order.financial.storage > 0 && !order.financial.refund}
                             <span>Хранение <strong>{formatMoney(order.financial.storage)}</strong></span>
                             <span>Разово <strong>{formatMoney(order.financial.paid - order.financial.storage)}</strong></span>
                           {:else}

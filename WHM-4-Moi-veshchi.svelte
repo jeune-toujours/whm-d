@@ -247,22 +247,10 @@
           <div class="unit-card skeleton-card" aria-hidden="true"></div>
         {/each}
       </div>
-    {:else if !hasUnits && !loadError}
-      <section class="empty-state">
-        <div class="empty-illustration" aria-hidden="true">
-          <Warehouse aria-hidden="true" />
-        </div>
-        <h2>{currentMonthly > 0 ? 'Вещи участвуют в активной заявке' : 'У вас пока нет вещей на хранении'}</h2>
-        {#if currentMonthly > 0}<p>Хранение сейчас: {formatMoney(currentMonthly)}/мес. Стоимость изменится после передачи вещей.</p>{/if}
-        <p>{currentMonthly > 0 ? 'Статус и состав заявки доступны в активном заказе.' : 'Сдайте вещи на хранение — мы заберём их и разместим на складе.'}</p>
-        <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={onGoToHandover}>
-          <span>Сдать вещи</span>
-          <ArrowRight aria-hidden="true" />
-        </button>
-      </section>
     {:else}
-      <StorageSummary amount={formatMoney(currentMonthly)} count={units.length} {nextChargeDate} {refreshing} onRefresh={refresh} {onOpenHistory} />
-
+      {#if hasUnits}
+        <StorageSummary amount={formatMoney(currentMonthly)} count={units.length} {nextChargeDate} {refreshing} onRefresh={refresh} {onOpenHistory} />
+      {/if}
       {#if visibleActiveOrders.length > 0}
         <div class="active-orders">
           {#each visibleActiveOrders as order}
@@ -284,7 +272,21 @@
           {/if}
         </div>
       {/if}
-
+    {/if}
+    {#if !loading && !hasUnits && !loadError}
+      <section class="empty-state">
+        <div class="empty-illustration" aria-hidden="true">
+          <Warehouse aria-hidden="true" />
+        </div>
+        <h2>{currentMonthly > 0 ? 'Вещи участвуют в активной заявке' : activeOrders.length ? 'Ожидаем передачу вещей' : 'У вас пока нет вещей на хранении'}</h2>
+        {#if currentMonthly > 0}<p>Хранение сейчас: {formatMoney(currentMonthly)}/мес. Стоимость изменится после передачи вещей.</p>{/if}
+        <p>{activeOrders.length ? 'Статус и состав заявки доступны в активном заказе.' : 'Сдайте вещи на хранение — мы заберём их и разместим на складе.'}</p>
+        <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={onGoToHandover}>
+          <span>Сдать вещи</span>
+          <ArrowRight aria-hidden="true" />
+        </button>
+      </section>
+    {:else if !loading && hasUnits}
       <div class="action-row">
         <button data-slot="button" class="primary-button {buttonVariants()}" type="button" onclick={onGoToHandover}>
           <span>Сдать вещи</span>

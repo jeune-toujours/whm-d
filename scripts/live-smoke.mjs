@@ -77,6 +77,30 @@ try {
   // each other's cookie. Separate contexts would hide that bug.
   const staff = page.context(), login = await staff.request.post(`${backend}/api/users/login`, { data:{ email:adminEmail,password:adminPassword }, headers:{ Origin:backend } }); assert.equal(login.status(),200); adminPassword = undefined;
   assert.equal((await (await page.request.get(`${backend}/api/me`, { headers:{ Origin:base } })).json()).user.id, clientIdentity, 'Staff login preserves the client in the same browser');
+  // Keep the staging session and real catalog, but exercise the public alpha
+  // routes too. The production API contract is covered by production-orders.
+  const alpha = await staff.newPage();
+  alpha.setDefaultTimeout(15000);
+  alpha.on('pageerror', e => errors.push(e.message));
+  await alpha.setViewportSize({width:390,height:844});
+  await alpha.route('**/api/v1/site-settings', async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    Object.assign(data.settings, { production:true, publicAlpha:true, privatePilot:false, documentsReady:true, documents:{'privacy-policy':'https://whm.invalid/privacy'} });
+    await route.fulfill({ response, json:data });
+  });
+  await alpha.goto(`${base}/#/home`);
+  await alpha.locator('.active-order-banner').first().waitFor();
+  await alpha.getByRole('button', { name:'Сдать вещи', exact:true }).click();
+  await alpha.getByRole('heading', { name:'Как вы хотите сдать вещи?' }).waitFor();
+  assert.equal(await alpha.locator('.service-card').count(), 2);
+  await alpha.goto(`${base}/#/return`);
+  await alpha.getByRole('heading', { name:'Что хотите вернуть?' }).waitFor();
+  await alpha.goto(`${base}/#/profile`);
+  await alpha.getByRole('heading', { name:'Последние платежи' }).waitFor();
+  await alpha.getByRole('button', { name:'Вся история', exact:true }).click();
+  await alpha.getByText('Оплачено', { exact:true }).first().waitFor();
+  await alpha.close();
   const panel = await staff.newPage(); panel.setDefaultTimeout(20000); panel.on('pageerror', e => errors.push(e.message)); await installTestCamera(panel);
   await verifyProblemsFlow({panel,page,backend,base,order,image});
   await panel.goto(`${backend}/admin/warehouse/receive`);

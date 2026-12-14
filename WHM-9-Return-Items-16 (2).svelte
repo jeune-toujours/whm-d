@@ -131,7 +131,7 @@
 
   let {
     suggestAddress,
-    live = false, config = null, savedAddress = demoSavedAddress, savedPhone = '', currentMonthlyPrice = null, draftKey = '',
+    live = false, config = null, savedAddress = demoSavedAddress, savedPhone = '', currentMonthlyPrice = null, draftKey = '', alphaPrivacyURL = '',
     storageUnits = demoStorageUnits,
     initialSelectedIds = [],
     initialTheme = 'bumblebee',
@@ -519,7 +519,7 @@
             <div class="success-art"><ProductImage slot="request-confirmed" eager /></div>
             <div class="success-copy">
               <h1>Заявка на возврат создана</h1>
-              <p>Мы подтвердим заявку и начнём сборку вещей на складе.</p>
+              <p>{alphaPrivacyURL ? 'Заявка поступила на виртуальный склад. Реальной передачи вещей не будет.' : 'Мы подтвердим заявку и начнём сборку вещей на складе.'}</p>
             </div>
 
             <div class="order-number">
@@ -951,10 +951,14 @@
 
               <label class="consent-item" class:invalid={missingConsent}>
                 <input type="checkbox" bind:checked={acceptedReturnTerms} oninput={() => (formError = '')} />
+                {#if alphaPrivacyURL}
+                <span>Подтверждаю параметры тестовой заявки. <a href={alphaPrivacyURL} target="_blank" rel="noopener noreferrer">Политика конфиденциальности</a></span>
+                {:else}
                 <span>
                   Я соглашаюсь с
                   <a href="#/return" onclick={(event) => { event.preventDefault(); event.stopPropagation(); infoModal = 'terms'; }}>условиями возврата и доставки вещей</a>
                 </span>
+                {/if}
               </label>
 
               {#if formError}

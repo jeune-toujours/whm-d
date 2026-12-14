@@ -3,7 +3,7 @@
   import AddressInput from '../components/AddressInput.svelte';
   import { buttonVariants } from '$lib/components/ui/button/index.js';
 
-  let { kind, theme, catalog, units, selectedIDs, warehouses, phone, documents, privatePilot = false, publicAlpha = false, suggestAddress, onQuote, onSend, onBack, onSupport, onOpen } = $props();
+  let { kind, theme, catalog, units, selectedIDs, warehouses, phone, documents, privatePilot = false, suggestAddress, onQuote, onSend, onBack, onSupport, onOpen } = $props();
   const intake = $derived(kind === 'intake');
   const availableItems = $derived(units.filter(unit => unit.status === 'stored' && !unit.lockReason));
   const money = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 2 });
@@ -15,7 +15,7 @@
   const itemIDs = $derived(availableItems.filter(unit => visibleSelection.includes(unit.id)).map(unit => unit.id));
   const selectedWarehouse = $derived(warehouseID || warehouses[0]?.id || '');
   const canReview = $derived((intake ? items.length > 0 && selectedWarehouse : itemIDs.length > 0) && (fulfillment !== 'courier' || address.trim().length >= 8));
-  const documentsAvailable = $derived(publicAlpha ? Boolean(documents['privacy-policy']) : Object.keys(documents).length === 3);
+  const documentsAvailable = $derived(Object.keys(documents).length === 3);
 
   function toggleItem(id, checked) {
     selection = checked ? [...itemIDs, id] : itemIDs.filter(value => value !== id);
@@ -51,12 +51,12 @@
     {#if order}
       <section class="card">
         <h1>Заявка {order.number} принята</h1>
-        <p>{publicAlpha ? 'Заявка поступила на виртуальный склад. Передавать вещи не нужно.' : `Сотрудник свяжется с вами по номеру ${phone}, чтобы согласовать передачу.`}</p>
+        <p>Сотрудник свяжется с вами по номеру {phone}, чтобы согласовать передачу.</p>
         <button class={buttonVariants()} type="button" onclick={() => onOpen(order.id)}>Открыть заявку</button>
       </section>
     {:else}
       <h1>{intake ? 'Сдать вещи на хранение' : 'Вернуть вещи'}</h1>
-      <p>{publicAlpha ? 'Виртуальный склад. Передача вещей и списание денег не выполняются.' : 'Время и условия передачи согласует сотрудник. Онлайн-оплата недоступна.'}</p>
+      <p>Время и условия передачи согласует сотрудник. Онлайн-оплата недоступна.</p>
       {#if (!privatePilot && !documentsAvailable) || (intake && (!catalog.length || !warehouses.length))}
         <p role="status">Приём заявок пока недоступен. Обратитесь в поддержку.</p>
         <button class={buttonVariants()} type="button" onclick={() => onSupport()}>Открыть поддержку</button>
@@ -71,10 +71,10 @@
             </ul>
             <p>{review.logistics.address}</p>
             {#if intake}<p>Хранение в месяц · <strong>{money.format(review.monthly)}</strong></p>{/if}
-            {#if review.logistics.fulfillment === 'courier' && !publicAlpha}<p>Время и стоимость выезда согласует сотрудник.</p>{/if}
+            {#if review.logistics.fulfillment === 'courier'}<p>Время и стоимость выезда согласует сотрудник.</p>{/if}
             <label class="inline">
               <input type="checkbox" required bind:checked={consent} />
-              {#if privatePilot || publicAlpha}<span>Подтверждаю параметры тестовой заявки.{#if publicAlpha} <a href={documents['privacy-policy']} target="_blank" rel="noopener noreferrer">Политика конфиденциальности</a>.{/if}</span>
+              {#if privatePilot}<span>Подтверждаю параметры тестовой заявки.</span>
               {:else}<span>Я ознакомился с <a href={documents['user-agreement']} target="_blank" rel="noopener noreferrer">пользовательским соглашением</a>, <a href={documents['privacy-policy']} target="_blank" rel="noopener noreferrer">политикой конфиденциальности</a> и <a href={documents['service-agreement']} target="_blank" rel="noopener noreferrer">соглашением об услугах</a>.</span>{/if}
             </label>
             <div class="actions">

@@ -5,7 +5,7 @@ import { addressSuggestionsEnabled } from './address-suggestions'
 import { simulationsEnabled } from './simulations'
 import { publicAlphaEnabled, requirePublishedDocuments } from './site-settings'
 
-// Prices below are staging fixtures from the archived wizard, never production rules.
+// Shared by staging and the public alpha simulator only.
 export const testOptions = [
   { id: 'photos', title: 'Фотофиксация содержимого', description: 'Сфотографируем содержимое перед закрытием', price: 390, kind: 'once', cadence: 'разово', label: 'Фото' },
   { id: 'inventory', title: 'Опись вещей', description: 'Подготовим список содержимого', price: 490, kind: 'once', cadence: 'разово', label: 'Опись' },
@@ -31,12 +31,16 @@ export function requestKey(req: PayloadRequest) {
   return `${req.user!.id}:${key}`
 }
 export async function checkoutConfiguration(req: PayloadRequest) {
-  const simulation = simulationsEnabled()
+  const alpha = publicAlphaEnabled()
+  const staging = simulationsEnabled()
+  const simulation = staging || alpha
   if (!simulation && process.env.APP_ENV !== 'production') throw new DomainError(503, 'LOGISTICS_NOT_CONFIGURED', 'Тарифы логистики ещё не настроены.')
-  const warehouses = await req.payload.find({ collection: 'warehouses', req, overrideAccess: true, depth: 0, limit: 20, where: { active: { equals: true } } })
+  const warehouseID = alpha ? process.env.WHM_ALPHA_WAREHOUSE_ID : undefined
+  if (alpha && !warehouseID) throw invalid('Виртуальный склад недоступен.')
+  const warehouses = await req.payload.find({ collection: 'warehouses', req, overrideAccess: true, depth: 0, limit: 20, where: { active: { equals: true }, ...(warehouseID ? { id: { equals: warehouseID } } : {}) } })
+  const available = warehouses.docs.filter(w => staging || w.address?.trim())
+  if (alpha && !available.length) throw invalid('Виртуальный склад недоступен.')
   if (!simulation) {
-    const alphaWarehouseID = process.env.WHM_ALPHA_WAREHOUSE_ID
-    const available = warehouses.docs.filter(w => w.address?.trim() && (!publicAlphaEnabled() || w.id === alphaWarehouseID))
     return { simulation, addressSuggestions: addressSuggestionsEnabled(), dates: [], slots: [], addresses: [], options: [], insuranceRate: 0, insuranceMinPremium: 0, turnkeyFee: 0, courierFee: 0, returnFee: 0, extraTripFee: 0, itemsPerTrip: 1, warehouses: available.map(w => ({ id: w.id, name: w.name, title: w.name, address: w.address!, hours: '' })) }
   }
   const dates = Array.from({ length: 14 }, (_, index) => {
@@ -44,11 +48,14 @@ export async function checkoutConfiguration(req: PayloadRequest) {
     const id = date.toISOString().slice(0, 10)
     return { id, label: new Date(`${id}T12:00:00Z`).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' }), short: new Date(`${id}T12:00:00Z`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }), weekday: date.toLocaleDateString('ru-RU', { weekday: 'short' }), day: date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), disabled: false, soldOut: false, slots: testSlots.map(label => ({ label, disabled: false })) }
   })
-  return { simulation: true, addressSuggestions: addressSuggestionsEnabled(), dates, slots: testSlots, addresses: testAddresses, options: testOptions, insuranceRate: 0.0058, insuranceMinPremium: 100, turnkeyFee: 1490, courierFee: 890, returnFee: 1490, extraTripFee: 890, itemsPerTrip: 3, warehouses: warehouses.docs.map(w => ({ id: w.id, name: w.name, title: w.name, address: w.address || '', hours: 'Тестовый график: ежедневно, 09:00–21:00' })) }
+  return { simulation: true, addressSuggestions: addressSuggestionsEnabled(), dates, slots: testSlots, addresses: testAddresses, options: testOptions, insuranceRate: 0.0058, insuranceMinPremium: 100, turnkeyFee: 1490, courierFee: 890, returnFee: 1490, extraTripFee: 890, itemsPerTrip: 3, warehouses: available.map(w => ({ id: w.id, name: w.name, title: w.name, address: w.address || '', hours: 'Тестовый график: ежедневно, 09:00–21:00' })) }
 }
 export async function quoteOrder(req: PayloadRequest, kind: 'intake' | 'return', data: any) {
   const config = await checkoutConfiguration(req)
-  const documents = config.simulation ? undefined : requirePublishedDocuments()
+  // The alpha uses the wizard and simulated checkout, but keeps its own
+  // production catalog, published documents and warehouse assignments.
+  const staging = simulationsEnabled()
+  const documents = staging ? undefined : requirePublishedDocuments()
   if (!['pickup', 'courier'].includes(data.fulfillment)) throw invalid('Выберите способ передачи.')
   let warehouse = config.warehouses.find(w => w.id === data.warehouseID) || (!data.warehouseID ? config.warehouses[0] : null)
   if (!warehouse && (config.simulation || kind === 'intake')) throw invalid('Выберите доступный склад.')
@@ -73,7 +80,7 @@ export async function quoteOrder(req: PayloadRequest, kind: 'intake' | 'return',
       const quantity = Number(raw.quantity), tariffID = uuid(raw.tariffID)
       if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20 || lines.some(l => l.tariffID === tariffID)) throw invalid('Неверное количество или повторная позиция.')
       const tariff = await req.payload.findByID({ collection: 'tariffs', id: tariffID, req, overrideAccess: false, depth: 0 })
-      if (!tariff.active || tariff.kind !== 'storage' || Boolean(tariff.testOnly) !== config.simulation) throw invalid('Тариф хранения недоступен.')
+      if (!tariff.active || tariff.kind !== 'storage' || Boolean(tariff.testOnly) !== staging) throw invalid('Тариф хранения недоступен.')
       lines.push({ tariffID, quantity, title: tariff.name, type: tariff.itemType, monthlyPrice: tariff.monthlyPrice, description: text(raw.description, 500) })
     }
     if (lines.reduce((n, l) => n + l.quantity, 0) > 50) throw invalid('Не более 50 вещей в заявке.')
@@ -98,7 +105,7 @@ export async function quoteOrder(req: PayloadRequest, kind: 'intake' | 'return',
       const item = await req.payload.findByID({ collection: 'storage-items', id, req, overrideAccess: false, depth: 0 })
       const activeIntake = await req.payload.count({ collection: 'orders', req, overrideAccess: false, where: { and: [{ type: { equals: 'intake' } }, { status: { not_in: ['completed', 'cancelled'] } }, { items: { in: [id] } }] } })
       if (relationID(item.owner) !== req.user!.id || item.status !== 'stored' || item.blockReason || activeIntake.totalDocs) throw new DomainError(409, 'ITEM_UNAVAILABLE', 'Статус вещи изменился. Обновите список возврата.')
-      if (!config.simulation) {
+      if (!staging) {
         const cellID = relationID(item.cell)
         if (!cellID) throw invalid('Место хранения нужно уточнить через поддержку.')
         const cell = await req.payload.findByID({ collection: 'cells', id: cellID, req, overrideAccess: true, depth: 0 })
@@ -106,7 +113,7 @@ export async function quoteOrder(req: PayloadRequest, kind: 'intake' | 'return',
       }
       units.push({ id: item.id, internalID: item.internalID, title: item.title, type: item.type, description: item.description || '', monthlyPrice: item.monthlyPrice, startedAt: item.startedAt, seal: item.seal, barcode: item.barcode, contents: item.contents })
     }
-    if (!config.simulation) {
+    if (!staging) {
       if (storedWarehouses.size !== 1) throw invalid('Создайте отдельную заявку на каждый склад.')
       warehouse = config.warehouses.find(w => storedWarehouses.has(w.id)) ?? null
     }

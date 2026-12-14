@@ -407,12 +407,12 @@
             <div data-slot="card" class="visit-card warehouse-card">
               <span class="warehouse-icon" aria-hidden="true"><Warehouse aria-hidden="true" /></span>
               <div>
-                <span class="label">{isStorageOrder ? 'Передайте вещи на склад' : 'Заберите вещи со склада'}</span>
+                <span class="label">{currentOrder.publicAlpha ? 'Виртуальный склад' : isStorageOrder ? 'Передайте вещи на склад' : 'Заберите вещи со склада'}</span>
                 <strong>{currentOrder.warehouse}</strong>
                 <span>{currentOrder.warehouseAddress}</span>
                 {#if currentOrder.visitAt}<span class="pickup-slot">Выбранное время: {dateLabel(currentOrder.visitAt, 'short')}{currentOrder.visitWindow ? ` · ${currentOrder.visitWindow}` : ''}</span>{/if}
                 <small>{currentOrder.workingHours}</small>
-                {#if !isStorageOrder && currentOrder.pickupInstructions}<p class="pickup-note">{currentOrder.pickupInstructions}</p>{/if}
+                {#if (!isStorageOrder || currentOrder.publicAlpha) && currentOrder.pickupInstructions}<p class="pickup-note">{currentOrder.pickupInstructions}</p>{/if}
               </div>
             </div>
           {/if}

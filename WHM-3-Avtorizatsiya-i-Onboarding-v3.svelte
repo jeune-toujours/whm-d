@@ -78,6 +78,7 @@
     otpLength = 4,
     simulation = false,
     accountAvailable = true,
+    privacyURL = '',
     onCheckSession = defaultCheckSession,
     onRequestOtp = defaultRequestOtp,
     onVerifyOtp = defaultVerifyOtp,
@@ -409,6 +410,7 @@
       <div class="page-heading">
         <h1>Введите ваш номер телефона</h1>
         <p>Мы отправим вам SMS с кодом подтверждения.</p>
+        {#if privacyURL}<p><a class="link-button" href={privacyURL} target="_blank" rel="noopener noreferrer">Политика конфиденциальности</a></p>{/if}
       </div>
 
       <label class="text-field" class:invalid={missingPhone}>

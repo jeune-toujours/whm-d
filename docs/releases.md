@@ -69,6 +69,10 @@ ssh -F C:/Users/pashr/.ssh/config whm
 
 Установить одинаковую HTTP-аутентификацию для production-клиента и API в Coolify. После развёртывания проверить ответ `401` без учётных данных для главной, `/api/v1/site-settings`, `/admin` и ресурсов `/_next`. Затем установить `WHM_PRIVATE_PILOT=true` в runtime API. Закрытая проверка использует реальные SMS и SMTP. Оформление заявки и работа склада доступны без онлайн-оплаты. Перед открытием домена для публики сначала выключить `WHM_PRIVATE_PILOT`, проверить публичную заставку или доступность опубликованных документов, затем снять защиту домена.
 
+### Открытая альфа на виртуальном складе
+
+При `WHM_PUBLIC_ALPHA=true` и выключенном `WHM_PRIVATE_PILOT` клиентские заявки направляются только на виртуальный склад из `WHM_ALPHA_WAREHOUSE_ID`. Для SMS-входа и тестовых заявок указать рабочую публичную политику `PUBLIC_PRIVACY_POLICY_URL`. Стоимость положительных заявок проверяется в симуляторе без карточных реквизитов и списаний. Склад видит отметку о тестовой заявке. Для реального клиентского запуска выключить `WHM_PUBLIC_ALPHA`, указать рабочий склад и опубликовать документы оказания услуг.
+
 Тестовые сценарии и границы симуляции описаны в [сверке](archive-alignment.md). Исторический demo доступен в отдельной сборке `VITE_DEMO_MODE=true`.
 
 [Coolify GitHub App](https://coolify.io/docs/applications/sources/github/overview), [routing](https://coolify.io/docs/core/networking/domains), [deployment API](https://coolify.io/docs/api/endpoints/deployments/deploy-by-tag-or-uuid).

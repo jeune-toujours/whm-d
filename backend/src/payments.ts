@@ -3,10 +3,12 @@ import type { PayloadRequest } from 'payload'
 import { endpoint, json, body, clientUser, transaction } from './http'
 import { DomainError, relationID, text } from './domain'
 import { simulationsEnabled } from './simulations'
+import { publicAlphaEnabled } from './site-settings'
 import { quoteOrder, commitQuotedOrder, requestKey, fingerprint } from './ordering'
 import { orderDTO } from './workflows'
 
-const needSimulation = () => { if (!simulationsEnabled()) throw new DomainError(503, 'PAYMENT_NOT_CONFIGURED', 'Платёжный провайдер пока не подключён.') }
+const checkoutSimulationEnabled = () => simulationsEnabled() || publicAlphaEnabled()
+const needSimulation = (enabled = simulationsEnabled()) => { if (!enabled) throw new DomainError(503, 'PAYMENT_NOT_CONFIGURED', 'Платёжный провайдер пока не подключён.') }
 const id = (v: unknown) => { const s = text(v, 40); if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) throw new DomainError(400, 'INVALID_REQUEST', 'Неверный идентификатор.'); return s }
 const dto = (p: any) => ({ id: p.id, amount: p.amount, status: p.status, provider: p.provider, orderID: relationID(p.order), tariffID: relationID(p.tariff), checkoutKind: (p.checkout as any)?.kind || null, paidAt: p.paidAt, receiptURL: p.receiptURL, checkoutUrl: `/#/checkout/${p.id}` })
 
@@ -19,7 +21,7 @@ export const paymentEndpoints = [
     return json({ ok: true, payments: result.docs.map(p => ({ ...dto(p), date: p.createdAt, title: p.tariff ? 'Подписка' : (p.checkout as any)?.kind === 'return' ? 'Доставка возврата' : 'Сдача на хранение', orderNumber: typeof p.order === 'object' ? p.order?.number : '', hasReceipt: Boolean(p.receiptURL) })), nextPage: result.hasNextPage ? page + 1 : null })
   }),
   endpoint('/v1/checkouts', 'post', async req => {
-    needSimulation(); const user = clientUser(req), data = await body(req), key = requestKey(req)
+    needSimulation(checkoutSimulationEnabled()); const user = clientUser(req), data = await body(req), key = requestKey(req)
     if (!['intake', 'return'].includes(data.kind) || data.input?.consent !== true) throw new DomainError(400, 'INVALID_REQUEST', 'Подтвердите параметры и условия заявки.')
     const requestHash = fingerprint(data)
     return json(await transaction(req, [`payment-owner:${user.id}`, `idempotency:${key}`], async () => {
@@ -61,7 +63,7 @@ export const paymentEndpoints = [
   }),
   endpoint('/v1/payments/:id', 'get', async req => {
     clientUser(req); const p = await req.payload.findByID({ collection: 'payments', id: id(req.routeParams?.id), req, overrideAccess: false, depth: 0 })
-    return json({ ok: true, payment: dto(p), simulation: simulationsEnabled() })
+    return json({ ok: true, payment: dto(p), simulation: p.provider === 'simulation' && (simulationsEnabled() || (publicAlphaEnabled() && Boolean(p.checkout))) })
   }),
   endpoint('/v1/payments/:id/receipt', 'get', async req => {
     clientUser(req); const p = await req.payload.findByID({ collection: 'payments', id: id(req.routeParams?.id), req, overrideAccess: false, depth: 0 })
@@ -69,10 +71,11 @@ export const paymentEndpoints = [
     return json({ document: 'Тестовая квитанция. Не является фискальным чеком.', payment: dto(p), refundAmount: p.status === 'refunded' ? p.amount : 0, currency: 'RUB' }, 200, { 'Content-Disposition': `attachment; filename="test-payment-${p.id}.json"` })
   }),
   endpoint('/v1/payments/:id/simulate', 'post', async req => {
-    needSimulation(); const user = clientUser(req), paymentID = id(req.routeParams?.id), data = await body(req)
+    needSimulation(checkoutSimulationEnabled()); const user = clientUser(req), paymentID = id(req.routeParams?.id), data = await body(req)
     if (!['paid', 'failed'].includes(data.result)) throw new DomainError(400, 'INVALID_RESULT', 'Выберите результат оплаты.')
     const initial = await req.payload.findByID({ collection: 'payments', id: paymentID, req, overrideAccess: false, depth: 0 })
     const proposal = initial.checkout as any
+    if (initial.provider !== 'simulation' || (publicAlphaEnabled() && !proposal)) throw new DomainError(409, 'PAYMENT_UNAVAILABLE', 'Этот платёж недоступен в симуляторе.')
     return json(await transaction(req, [`payment-owner:${user.id}`, `client-orders:${user.id}`, `payment:${paymentID}`, ...(proposal ? [`idempotency:${proposal.orderKey}`, ...(proposal.input.itemIDs || []).map((i: string) => `item:${i}`)] : []), ...(initial.order ? [`order:${relationID(initial.order)}`] : [])], async () => {
       const p = await req.payload.findByID({ collection: 'payments', id: paymentID, req, overrideAccess: false, depth: 0 })
       if (p.status === 'paid') return { ok: true, payment: dto(p) }

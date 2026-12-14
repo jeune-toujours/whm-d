@@ -69,5 +69,31 @@ test('private pilot intake reaches the warehouse without payment and can be retu
     assert.equal(returned.status, 200, JSON.stringify(returned.data))
     assert.equal((await payload.findByID({ collection: 'storage-items', id: itemID })).status, 'reserved')
     assert.equal((await payload.count({ collection: 'payments', where: { owner: { equals: user.id } } })).totalDocs, 0)
+
+    process.env.WHM_PRIVATE_PILOT = 'false'
+    process.env.WHM_PUBLIC_ALPHA = 'true'
+    process.env.WHM_ALPHA_WAREHOUSE_ID = warehouse.id
+    assert.equal((await call('/v1/intake/quote', user, input)).data.code, 'DOCUMENTS_NOT_CONFIGURED')
+    process.env.PUBLIC_PRIVACY_POLICY_URL = 'https://whm.invalid/privacy'
+    const alphaQuote = await call('/v1/intake/quote', user, input)
+    assert.equal(alphaQuote.status, 200, JSON.stringify(alphaQuote.data))
+    assert.equal(alphaQuote.data.quote.publicAlpha, true)
+    assert.equal(alphaQuote.data.quote.simulation, false)
+    assert.equal(alphaQuote.data.quote.logistics.warehouse.id, warehouse.id)
+    assert.equal((await call('/v1/intake', user, { ...input, quoteHash: alphaQuote.data.quote.hash })).status, 409)
+    assert.equal((await call('/v1/payment-method/simulate', user, {})).status, 503)
+    const checkout = await call('/v1/checkouts', user, { kind: 'intake', input, quoteHash: alphaQuote.data.quote.hash })
+    assert.equal(checkout.status, 200, JSON.stringify(checkout.data))
+    assert.equal(checkout.data.payment.provider, 'simulation')
+    const params = { id: checkout.data.payment.id }
+    const declined = await call('/v1/payments/:id/simulate', user, { result: 'failed' }, params)
+    assert.equal(declined.data.payment.status, 'failed')
+    const paid = await call('/v1/payments/:id/simulate', user, { result: 'paid' }, params)
+    assert.equal(paid.status, 200, JSON.stringify(paid.data))
+    assert.equal(paid.data.payment.status, 'paid')
+    assert.equal(paid.data.order.status, 'created')
+    const alphaOrder = await payload.findByID({ collection: 'orders', id: paid.data.order.id })
+    assert.equal((alphaOrder.details as { publicAlpha?: boolean }).publicAlpha, true)
+    assert.equal((await call('/v1/payments/:id/simulate', user, { result: 'paid' }, params)).data.payment.orderID, alphaOrder.id)
   } finally { await payload.destroy() }
 })

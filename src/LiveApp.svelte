@@ -142,14 +142,9 @@
   async function pauseSubscription() { return safe(async () => { const r = await api('/v1/subscription/pause', {}); await refresh(); return r; }); }
   async function logout() { const r = await safe(() => api('/auth/logout', {})); if (r.ok === false) error = r.message; else { authenticated = false; data = { units:[], orders:[], activeOrders:[], profile:{}, tariffs:[], warehouses:[], tickets:[] }; navigate('signin'); } }
   async function loadOrder() { const r = await api(`/v1/orders/${routeID}`); data.orders = data.orders.map(o => o.id === r.order.id ? r.order : o); return displayedOrder(r.order); }
-  async function sendProductionRequest(kind, path, input, key, amount) {
+  async function sendProductionRequest(path, input, key) {
     return safe(async () => {
-      const operation = await operationKey(key, input);
-      const { quoteHash, ...details } = input;
-      const result = site.publicAlpha && amount > 0
-        ? await simulateCheckout(kind, details, quoteHash, operation)
-        : await api(path, input, 'POST', operation);
-      if (result.ok === false) return result;
+      const result = await api(path, input, 'POST', await operationKey(key, input));
       if (!data.orders.some(order => order.id === result.order.id)) data.orders = [result.order, ...data.orders];
       await safe(refresh);
       return result;
@@ -168,7 +163,7 @@
 
 <div class="client-layout">
 {#if site?.privatePilot}<div class:dark={theme === 'halloween'} class="live-banner" role="region" aria-label="Закрытая проверка"><span>Закрытая проверка · Онлайн-оплата отключена</span></div>{/if}
-{#if site?.publicAlpha}<div class:dark={theme === 'halloween'} class="live-banner" role="region" aria-label="Открытая альфа"><span>Открытая альфа · Виртуальный склад и тестовая оплата</span></div>{/if}
+{#if site?.publicAlpha}<div class:dark={theme === 'halloween'} class="live-banner" role="region" aria-label="Открытая альфа"><span>Открытая альфа · Виртуальный склад</span></div>{/if}
 {#if site && !production}<div class:dark={theme === 'halloween'} class="live-banner" role="region" aria-label="Тестовая среда"><span>Тестовый контур · Оплата и логистика симулируются</span></div>{/if}
 {#if paymentDialog}<PaymentDialog><Checkout id={paymentDialog.id} initialTheme={theme} embedded={true} onBack={cancelPayment} onComplete={finishPayment}/></PaymentDialog>{/if}
 {#if error}<div class="connection-error" role="alert">{error}<button onclick={() => void (site ? safe(refresh) : start())}>Повторить</button></div>{/if}
@@ -183,7 +178,7 @@
       <ProductionRequest kind={root} {theme} catalog={data.tariffs.filter(t => t.kind === 'storage')} units={data.units} selectedIDs={chosen}
         warehouses={checkoutConfig.warehouses} phone={data.profile.phone} documents={site.documents} privatePilot={site.privatePilot} publicAlpha={site.publicAlpha}
         suggestAddress={checkoutConfig.addressSuggestions ? suggestAddress : undefined}
-        onQuote={input => safe(() => api(path + '/quote', input))} onSend={(input,key,amount) => sendProductionRequest(root,path,input,key,amount)}
+        onQuote={input => safe(() => api(path + '/quote', input))} onSend={(input,key) => sendProductionRequest(path,input,key)}
         onBack={() => navigate('home')} onSupport={() => openSupport()} onOpen={openOrder} />
     {:else if production && ['checkout','payments','subscription'].includes(root)}
       <InfoScreen initialTheme={theme} live={true} {production} title="Онлайн-оплата недоступна" description="Условия оплаты согласует сотрудник." onBack={() => navigate('profile')} />

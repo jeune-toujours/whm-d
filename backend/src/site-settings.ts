@@ -2,6 +2,14 @@ import { DomainError } from './domain'
 
 export const publicAlphaEnabled = () => process.env.APP_ENV === 'production' && process.env.WHM_PRIVATE_PILOT !== 'true' && process.env.WHM_PUBLIC_ALPHA === 'true'
 
+// Only synthetic numbers can be used for administrator-issued login codes.
+export const isTestNumber = (phone: string) => /^\+7000\d{7}$/.test(phone)
+
+export function alphaTestPhone() {
+  const phone = process.env.WHM_ALPHA_TEST_PHONE || ''
+  return publicAlphaEnabled() && isTestNumber(phone) ? phone : null
+}
+
 export function siteSettings() {
   const production = process.env.APP_ENV === 'production'
   const documentURLs = {

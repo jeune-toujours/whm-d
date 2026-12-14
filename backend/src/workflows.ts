@@ -160,7 +160,6 @@ export const workflowEndpoints = [
       const existing = await replay(req, key, requestHash); if (existing) return { ok: true, order: orderDTO(existing) }
       const quote = await quoteOrder(req, kind, data)
       if ((!quote.simulation || data.quoteHash) && data.quoteHash !== quote.hash) throw conflict('Параметры заявки изменились. Проверьте их ещё раз.')
-      if ('publicAlpha' in quote && quote.publicAlpha && quote.amount > 0) throw conflict('Подтвердите тестовую оплату заявки.')
       if (quote.simulation && kind === 'return' && quote.amount > 0) throw conflict('Сначала оплатите обратную доставку через checkout.')
       const order = await commitQuotedOrder(req, quote, key, requestHash)
       return { ok: true, order: orderDTO(order) }

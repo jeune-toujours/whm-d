@@ -16,7 +16,6 @@
   const selectedWarehouse = $derived(warehouseID || warehouses[0]?.id || '');
   const canReview = $derived((intake ? items.length > 0 && selectedWarehouse : itemIDs.length > 0) && (fulfillment !== 'courier' || address.trim().length >= 8));
   const documentsAvailable = $derived(publicAlpha ? Boolean(documents['privacy-policy']) : Object.keys(documents).length === 3);
-  const testCheckout = $derived(publicAlpha && review?.amount > 0);
 
   function toggleItem(id, checked) {
     selection = checked ? [...itemIDs, id] : itemIDs.filter(value => value !== id);
@@ -30,7 +29,7 @@
     try {
       if (review) {
         if (!consent) return;
-        const result = await onSend({ ...review.input, consent: true, quoteHash: review.hash }, key, review.amount);
+        const result = await onSend({ ...review.input, consent: true, quoteHash: review.hash }, key);
         if (!result.ok) error = result.message;
         else order = result.order;
       } else {
@@ -79,7 +78,7 @@
               {:else}<span>Я ознакомился с <a href={documents['user-agreement']} target="_blank" rel="noopener noreferrer">пользовательским соглашением</a>, <a href={documents['privacy-policy']} target="_blank" rel="noopener noreferrer">политикой конфиденциальности</a> и <a href={documents['service-agreement']} target="_blank" rel="noopener noreferrer">соглашением об услугах</a>.</span>{/if}
             </label>
             <div class="actions">
-              <button class={buttonVariants()} type="submit" disabled={busy || !consent}>{busy ? 'Обрабатываем…' : testCheckout ? 'Перейти к тестовой оплате' : 'Отправить заявку'}</button>
+              <button class={buttonVariants()} type="submit" disabled={busy || !consent}>{busy ? 'Отправляем…' : 'Отправить заявку'}</button>
               <button class={buttonVariants({ variant: 'outline' })} type="button" disabled={busy} onclick={() => { review = null; error = ''; }}>Изменить</button>
             </div>
           {:else}

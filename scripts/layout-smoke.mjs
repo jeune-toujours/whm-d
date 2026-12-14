@@ -75,6 +75,13 @@ async function inspect(page, name, mobileBrand = false) {
       const b=rect(row);
       for (const cell of row.querySelectorAll('input')) { const c=rect(cell); if (c.x<b.x-1 || c.right>b.right+1) problems.push('OTP cells leave their form'); }
     }
+    for (const title of document.querySelectorAll('.item-info h3, .separate-copy h3')) {
+      const copy = title.parentElement;
+      const gap = rect(title.nextElementSibling).top - rect(title).bottom;
+      if (rect(title).top - rect(copy).top > 1 || gap > parseFloat(getComputedStyle(copy).rowGap) + 1) {
+        problems.push(`unexpected spacing around intake card title: ${title.textContent}`);
+      }
+    }
     for (const card of document.querySelectorAll('article.service-card')) {
       const media = rect(card.querySelector('.service-media'));
       const copy = rect(card.querySelector('.service-card-copy'));

@@ -1,5 +1,7 @@
 import { DomainError } from './domain'
 
+export const publicAlphaEnabled = () => process.env.APP_ENV === 'production' && process.env.WHM_PRIVATE_PILOT !== 'true' && process.env.WHM_PUBLIC_ALPHA === 'true'
+
 export function siteSettings() {
   const production = process.env.APP_ENV === 'production'
   const documentURLs = {
@@ -18,8 +20,9 @@ export function siteSettings() {
   return {
     production,
     privatePilot: production && process.env.WHM_PRIVATE_PILOT === 'true',
+    publicAlpha: publicAlphaEnabled(),
     documents,
-    documentsReady: Object.keys(documents).length === Object.keys(documentURLs).length,
+    documentsReady: publicAlphaEnabled() ? Boolean(documents['privacy-policy']) : Object.keys(documents).length === Object.keys(documentURLs).length,
   }
 }
 

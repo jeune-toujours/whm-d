@@ -20,6 +20,7 @@ export default buildConfig({
   admin: { user: 'users', autoRefresh: true, importMap: { baseDir: sourceDir, importMapFile: path.resolve(sourceDir, 'app/(payload)/admin/importMap.ts') }, meta: { titleSuffix: ' · WHM' }, components: {
     graphics: { Icon: '/admin/Brand#Icon', Logo: '/admin/Brand#Logo' },
     afterNavLinks: ['/admin/WarehouseNav#WarehouseNav'],
+    beforeDashboard: ['/admin/AlphaTestLogin#AlphaTestLogin'],
     views: {
       receive: { Component: '/admin/WarehouseView#ReceiveView', path: '/warehouse/receive' },
       place: { Component: '/admin/WarehouseView#PlaceView', path: '/warehouse/place' },

@@ -1,3 +1,26 @@
+.whm-test-login {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 12px;
+  background: var(--theme-elevation-50);
+  line-height: 1.6;
+}
+.whm-test-login h3 { margin: 0 0 .25rem; }
+.whm-test-login strong { font-variant-numeric: tabular-nums; user-select: all; }
+.whm-test-login [aria-live]:empty { display: none; }
+.whm-test-login button {
+  padding: .8rem 1rem;
+  color: var(--theme-text);
+  background: var(--theme-elevation-100);
+  border: 1px solid var(--theme-elevation-300);
+  border-radius: 8px;
+  cursor: pointer;
+}
 .whm-work { max-width: 1120px; padding: 24px 0 64px; }
 .whm-problems { min-width: 0; overflow-wrap: anywhere; }
 .whm-problems fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }

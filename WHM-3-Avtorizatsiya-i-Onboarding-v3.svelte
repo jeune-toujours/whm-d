@@ -99,6 +99,7 @@
 
   let otpDigits = $state(Array(otpLength).fill(''));
   let simulationCode = $state('');
+  let adminCode = $state(false);
   let otpError = $state('');
   let otpAttempts = $state(0);
   let otpLockedUntil = $state(0);
@@ -168,7 +169,8 @@
   }
 
   function handlePhoneInput(event) {
-    phoneDigits = event.currentTarget.value.replace(/\D/g, '').slice(0, 10);
+    const digits = event.currentTarget.value.replace(/\D/g, '');
+    phoneDigits = /^[78]\d{10}$/.test(digits) ? digits.slice(1) : digits.slice(0, 10);
     phoneError = '';
     alreadyRegisteredNotice = false;
   }
@@ -192,6 +194,7 @@
         phoneError = result.message || 'Не удалось отправить код. Попробуйте ещё раз.';
         return;
       }
+      adminCode = result?.delivery === 'admin';
       resetOtpStep();
       simulationCode = result?.simulationCode || '';
       screen = 'otp';
@@ -208,7 +211,7 @@
     otpAttempts = 0;
     otpLockedUntil = 0;
     showCallOption = false;
-    startResendCountdown();
+    if (!adminCode) startResendCountdown();
   }
 
   function startResendCountdown() {
@@ -453,8 +456,13 @@
 
     {:else if screen === 'otp'}
       <div class="page-heading">
-        <h1>Введите код из SMS</h1>
-        <p>Код отправлен на +7 {formattedPhone}</p>
+        {#if adminCode}
+          <h1>Введите тестовый код</h1>
+          <p>Одноразовый код для +7 {formattedPhone} доступен администратору в разделе «Тестовый вход».</p>
+        {:else}
+          <h1>Введите код из SMS</h1>
+          <p>Код отправлен на +7 {formattedPhone}</p>
+        {/if}
         {#if simulationCode}<p data-testid="simulation-otp">Тестовое SMS: <strong>{simulationCode}</strong></p>{/if}
       </div>
 
@@ -485,9 +493,11 @@
       {/if}
 
       <div class="otp-actions">
-        <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" disabled={resendCooldown > 0 || otpBusy || isOtpLocked} onclick={resendOtp}>
-          {resendCooldown > 0 ? `Выслать код повторно через 0:${String(resendCooldown).padStart(2, '0')}` : 'Выслать код повторно'}
-        </button>
+        {#if !adminCode}
+          <button data-slot="button" class="link-button {buttonVariants({ variant: 'link', size: 'inline' })}" type="button" disabled={resendCooldown > 0 || otpBusy || isOtpLocked} onclick={resendOtp}>
+            {resendCooldown > 0 ? `Выслать код повторно через 0:${String(resendCooldown).padStart(2, '0')}` : 'Выслать код повторно'}
+          </button>
+        {/if}
         {#if showCallOption}
           <span class="field-caption">Не получили код? Позвоним с кодом на ваш номер.</span>
         {/if}

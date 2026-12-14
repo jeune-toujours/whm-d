@@ -89,7 +89,9 @@ try {
     Object.assign(data.settings, { production:true, publicAlpha:true, privatePilot:false, documentsReady:true, documents:{'privacy-policy':'https://whm.invalid/privacy'} });
     await route.fulfill({ response, json:data });
   });
-  await alpha.goto(`${base}/#/intake`);
+  await alpha.goto(`${base}/#/home`);
+  await alpha.locator('.active-order-banner').first().waitFor();
+  await alpha.getByRole('button', { name:'Сдать вещи', exact:true }).click();
   await alpha.getByRole('heading', { name:'Как вы хотите сдать вещи?' }).waitFor();
   assert.equal(await alpha.locator('.service-card').count(), 2);
   await alpha.goto(`${base}/#/return`);
